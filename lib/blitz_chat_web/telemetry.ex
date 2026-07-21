@@ -84,17 +84,14 @@ defmodule BlitzChatWeb.Telemetry do
       summary("vm.total_run_queue_lengths.cpu"),
       summary("vm.total_run_queue_lengths.io"),
 
-      # BlitzChat custom metrics
+      # BlitzChat custom metrics (no high-cardinality tags such as room_id)
       counter("blitz_chat.room.started.count",
-        tags: [:room_id],
         description: "Room processes started"
       ),
       counter("blitz_chat.room.stopped.count",
-        tags: [:room_id],
         description: "Room processes stopped"
       ),
       counter("blitz_chat.room.message_sent.count",
-        tags: [:room_id],
         description: "Messages sent via a RoomServer"
       )
     ]
