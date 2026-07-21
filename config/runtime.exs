@@ -43,13 +43,37 @@ if config_env() == :prod do
 
   db_ssl = System.get_env("DATABASE_SSL", "true") == "true"
 
+  ssl_opts =
+    cond do
+      not db_ssl ->
+        false
+
+      ca = System.get_env("DATABASE_SSL_CA") ->
+        [verify: :verify_peer, cacertfile: ca]
+
+      true ->
+        # Prefer encrypting the link; set DATABASE_SSL_CA for full peer verify.
+        [verify: :verify_none]
+    end
+
   config :blitz_chat, BlitzChat.Repo,
-    ssl: db_ssl,
+    ssl: ssl_opts,
     url: database_url,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
     # For machines with several cores, consider starting multiple pools of `pool_size`
     # pool_count: String.to_integer(System.get_env("POOL_COUNT") || "1"),
     socket_options: maybe_ipv6
+
+  metrics_token =
+    System.get_env("METRICS_TOKEN") ||
+      raise """
+      environment variable METRICS_TOKEN is missing.
+      Generate one with: openssl rand -hex 32
+      Prometheus scrapers must send Authorization: Bearer <token>
+      or the x-metrics-token header.
+      """
+
+  config :blitz_chat, :metrics_token, metrics_token
 
   # The secret key base is used to sign/encrypt cookies and other secrets.
   # A default value is used in config/dev.exs and config/test.exs but you

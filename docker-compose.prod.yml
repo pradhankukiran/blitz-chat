@@ -13,6 +13,7 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    mem_limit: 512m
 
   app:
     build: .
@@ -24,12 +25,16 @@ services:
       DATABASE_SSL: "false"
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?set SECRET_KEY_BASE in .env}
       PHX_HOST: ${PHX_HOST:?set PHX_HOST in .env}
+      METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN in .env}
       PHX_SERVER: "true"
       PORT: "4000"
+      POOL_SIZE: ${POOL_SIZE:-10}
       SENTRY_DSN: ${SENTRY_DSN:-}
     expose:
       - "4000"
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
 
   caddy:
     image: caddy:2-alpine
@@ -45,6 +50,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     restart: unless-stopped
+    mem_limit: 128m
 
 volumes:
   db_data:

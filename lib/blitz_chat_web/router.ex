@@ -21,9 +21,16 @@ defmodule BlitzChatWeb.Router do
   get "/health", BlitzChatWeb.HealthController, :live
   get "/ready", BlitzChatWeb.HealthController, :ready
 
-  # Prometheus scrape endpoint. Protect at the reverse proxy / firewall layer
-  # in production (only allow internal scrapers).
-  get "/metrics", BlitzChatWeb.MetricsController, :scrape
+  # Prometheus scrape endpoint. In production require METRICS_TOKEN
+  # (Authorization: Bearer … or x-metrics-token header).
+  pipeline :metrics do
+    plug BlitzChatWeb.Plugs.MetricsAuth
+  end
+
+  scope "/" do
+    pipe_through :metrics
+    get "/metrics", BlitzChatWeb.MetricsController, :scrape
+  end
 
   pipeline :api_auth do
     plug :accepts, ["json"]
