@@ -42,7 +42,7 @@ defmodule BlitzChat.Chat.RoomServer do
 
     schedule_idle_check()
 
-    :telemetry.execute([:blitz_chat, :room, :started], %{count: 1}, %{room_id: room_id})
+    :telemetry.execute([:blitz_chat, :room, :started], %{count: 1}, %{})
     Logger.info("Room process started: #{room.slug} (#{room_id})")
 
     {:ok, state}
@@ -57,6 +57,9 @@ defmodule BlitzChat.Chat.RoomServer do
       byte_size(body) > @max_body_bytes ->
         {:reply, {:error, :body_too_long}, state}
 
+      not Chat.member?(state.room_id, user_id) ->
+        {:reply, {:error, :not_member}, state}
+
       true ->
         case Chat.create_message(%{body: body}, state.room_id, user_id) do
           {:ok, message} ->
@@ -69,7 +72,7 @@ defmodule BlitzChat.Chat.RoomServer do
             :telemetry.execute(
               [:blitz_chat, :room, :message_sent],
               %{count: 1},
-              %{room_id: state.room_id}
+              %{}
             )
 
             {:reply, {:ok, message}, touch_activity(state)}
@@ -109,7 +112,7 @@ defmodule BlitzChat.Chat.RoomServer do
 
   @impl true
   def terminate(_reason, state) do
-    :telemetry.execute([:blitz_chat, :room, :stopped], %{count: 1}, %{room_id: state.room_id})
+    :telemetry.execute([:blitz_chat, :room, :stopped], %{count: 1}, %{})
     Logger.info("Room process stopped: #{state.room_slug}")
     :ok
   end

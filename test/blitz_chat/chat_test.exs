@@ -8,7 +8,8 @@ defmodule BlitzChat.ChatTest do
   defp user_fixture(attrs \\ %{}) do
     defaults = %{
       username: "u#{System.unique_integer([:positive])}",
-      display_name: "Test User"
+      display_name: "Test User",
+      password: "password123"
     }
 
     {:ok, user} = Accounts.create_user(Map.merge(defaults, attrs))
@@ -147,9 +148,38 @@ defmodule BlitzChat.ChatTest do
       member = user_fixture()
       room = room_fixture(creator)
 
+      # Creator is auto-joined on room create.
+      assert Chat.member?(room.id, creator.id)
       assert {:ok, _m1} = Chat.join_room(room.id, member.id)
       assert {:ok, _m2} = Chat.join_room(room.id, member.id)
-      assert Chat.room_member_count(room.id) == 1
+      assert Chat.room_member_count(room.id) == 2
+    end
+
+    test "rejects join when room is at max_members" do
+      creator = user_fixture()
+      {:ok, room} = Chat.create_room(%{name: "Tiny", max_members: 1}, creator.id)
+      outsider = user_fixture()
+
+      assert {:error, :room_full} = Chat.join_room(room.id, outsider.id)
+    end
+
+    test "rejects join and access for archived rooms" do
+      creator = user_fixture()
+      room = room_fixture(creator)
+      {:ok, room} = Chat.archive_room(room)
+      outsider = user_fixture()
+
+      assert {:error, :archived} = Chat.join_room(room.id, outsider.id)
+      assert {:error, :archived} = Chat.ensure_can_access_room(room, outsider.id)
+    end
+
+    test "ensure_can_access_room open-joins a new member" do
+      creator = user_fixture()
+      room = room_fixture(creator)
+      outsider = user_fixture()
+
+      assert :ok = Chat.ensure_can_access_room(room, outsider.id)
+      assert Chat.member?(room.id, outsider.id)
     end
   end
 

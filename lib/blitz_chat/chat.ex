@@ -47,15 +47,20 @@ defmodule BlitzChat.Chat do
       |> suffix_slug(attempt)
 
     case Repo.insert(changeset) do
+      {:ok, room} ->
+        if created_by do
+          # Creator becomes an admin member of the new room.
+          _ = join_room(room.id, created_by, role: "admin")
+        end
+
+        {:ok, room}
+
       {:error, %Ecto.Changeset{errors: errors}} = err ->
         if attempt < 3 and Keyword.has_key?(errors, :slug) do
           do_create_room(attrs, created_by, attempt + 1)
         else
           err
         end
-
-      ok ->
-        ok
     end
   end
 
@@ -115,10 +120,79 @@ defmodule BlitzChat.Chat do
 
   # Memberships
 
-  def join_room(room_id, user_id) do
-    %RoomMembership{room_id: room_id, user_id: user_id}
-    |> RoomMembership.changeset(%{})
-    |> Repo.insert(on_conflict: :nothing)
+  def member?(room_id, user_id) when is_binary(room_id) and is_binary(user_id) do
+    from(m in RoomMembership,
+      where: m.room_id == ^room_id and m.user_id == ^user_id,
+      select: count(m.id)
+    )
+    |> Repo.one()
+    |> Kernel.>(0)
+  end
+
+  def member?(_, _), do: false
+
+  @doc """
+  Open-join: ensure the user is a room member.
+
+  - Already a member → `:ok`
+  - Archived room → `{:error, :archived}`
+  - At capacity → `{:error, :room_full}`
+  - Missing room → `{:error, :not_found}`
+  - Otherwise joins as member → `:ok`
+  """
+  def ensure_can_access_room(%Room{is_archived: true}, _user_id), do: {:error, :archived}
+
+  def ensure_can_access_room(%Room{id: room_id}, user_id) when is_binary(user_id) do
+    if member?(room_id, user_id) do
+      :ok
+    else
+      case join_room(room_id, user_id) do
+        {:ok, _} -> :ok
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  def ensure_can_access_room(nil, _), do: {:error, :not_found}
+  def ensure_can_access_room(_, _), do: {:error, :not_found}
+
+  def join_room(room_id, user_id, opts \\ []) do
+    role = Keyword.get(opts, :role, "member")
+
+    with %Room{} = room <- get_room(room_id) || :not_found,
+         :ok <- check_not_archived(room),
+         :ok <- check_capacity(room, user_id) do
+      %RoomMembership{room_id: room_id, user_id: user_id}
+      |> RoomMembership.changeset(%{role: role})
+      |> Repo.insert(
+        on_conflict: :nothing,
+        conflict_target: [:room_id, :user_id]
+      )
+      |> case do
+        {:ok, membership} -> {:ok, membership}
+        {:error, changeset} -> {:error, changeset}
+      end
+    else
+      :not_found -> {:error, :not_found}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp check_not_archived(%Room{is_archived: true}), do: {:error, :archived}
+  defp check_not_archived(%Room{}), do: :ok
+
+  defp check_capacity(%Room{} = room, user_id) do
+    if member?(room.id, user_id) do
+      :ok
+    else
+      count = room_member_count(room.id)
+
+      if count >= room.max_members do
+        {:error, :room_full}
+      else
+        :ok
+      end
+    end
   end
 
   def leave_room(room_id, user_id) do

@@ -28,10 +28,15 @@ defmodule BlitzChatWeb.Api.MessageController do
   )
 
   def index(conn, %{"room_id" => room_id} = params) do
-    with {:ok, room} <- fetch_room(room_id),
+    with user_id when not is_nil(user_id) <- conn.assigns.api_key.user_id,
+         {:ok, room} <- fetch_room(room_id),
+         :ok <- Chat.ensure_can_access_room(room, user_id),
          {:ok, opts} <- build_list_opts(params) do
       messages = Chat.list_messages(room.id, opts)
       json(conn, %{data: Enum.map(messages, &message_json/1)})
+    else
+      nil -> {:error, :forbidden}
+      {:error, _} = err -> err
     end
   end
 
@@ -50,6 +55,7 @@ defmodule BlitzChatWeb.Api.MessageController do
   def create(conn, %{"room_id" => room_id, "body" => body}) do
     with user_id when not is_nil(user_id) <- conn.assigns.api_key.user_id,
          {:ok, room} <- fetch_room(room_id),
+         :ok <- Chat.ensure_can_access_room(room, user_id),
          {:ok, _pid} <- RoomSupervisor.ensure_room_started(room.id),
          {:ok, message} <- Chat.RoomServer.send_message(room.id, user_id, body) do
       conn

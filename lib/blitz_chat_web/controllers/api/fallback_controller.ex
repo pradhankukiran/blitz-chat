@@ -9,6 +9,18 @@ defmodule BlitzChatWeb.Api.FallbackController do
     conn |> put_status(403) |> json(envelope("forbidden", "Action not permitted"))
   end
 
+  def call(conn, {:error, :not_member}) do
+    conn |> put_status(403) |> json(envelope("not_member", "Not a member of this room"))
+  end
+
+  def call(conn, {:error, :archived}) do
+    conn |> put_status(410) |> json(envelope("archived", "Room is archived"))
+  end
+
+  def call(conn, {:error, :room_full}) do
+    conn |> put_status(403) |> json(envelope("room_full", "Room is at capacity"))
+  end
+
   def call(conn, {:error, :unauthorized}) do
     conn
     |> put_status(401)

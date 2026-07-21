@@ -76,14 +76,22 @@ defmodule BlitzChatWeb.Api.RoomController do
   )
 
   def stats(conn, %{"room_id" => room_id}) do
-    case Chat.get_room(room_id) do
-      nil ->
-        {:error, :not_found}
+    with user_id when not is_nil(user_id) <- conn.assigns.api_key.user_id,
+         {:ok, room} <- fetch_room(room_id),
+         :ok <- Chat.ensure_can_access_room(room, user_id),
+         {:ok, _pid} <- RoomSupervisor.ensure_room_started(room.id) do
+      stats = Chat.RoomServer.get_stats(room.id)
+      json(conn, %{data: stats})
+    else
+      nil -> {:error, :forbidden}
+      {:error, _} = err -> err
+    end
+  end
 
-      _ ->
-        {:ok, _pid} = RoomSupervisor.ensure_room_started(room_id)
-        stats = Chat.RoomServer.get_stats(room_id)
-        json(conn, %{data: stats})
+  defp fetch_room(id) do
+    case Chat.get_room(id) do
+      nil -> {:error, :not_found}
+      room -> {:ok, room}
     end
   end
 

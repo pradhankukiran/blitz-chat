@@ -2,22 +2,57 @@ defmodule BlitzChatWeb.RoomLive do
   use BlitzChatWeb, :live_view
 
   alias BlitzChat.Chat
-  alias BlitzChat.Chat.RoomSupervisor
+  alias BlitzChat.Chat.{Room, RoomSupervisor}
   alias BlitzChatWeb.Presence
 
   @impl true
   def mount(%{"slug" => slug}, _session, socket) do
-    room = Chat.get_room_by_slug!(slug)
     user = socket.assigns.current_user
 
-    if connected?(socket) do
-      # Start or find the room GenServer
-      RoomSupervisor.ensure_room_started(room.id)
+    case Chat.get_room_by_slug(slug) do
+      nil ->
+        {:ok,
+         socket
+         |> put_flash(:error, "Room not found")
+         |> push_navigate(to: ~p"/")}
 
-      # Subscribe to room messages
+      %Room{is_archived: true} ->
+        {:ok,
+         socket
+         |> put_flash(:error, "This room is archived")
+         |> push_navigate(to: ~p"/")}
+
+      %Room{} = room ->
+        case Chat.ensure_can_access_room(room, user.id) do
+          :ok ->
+            mount_room(socket, room, user)
+
+          {:error, :room_full} ->
+            {:ok,
+             socket
+             |> put_flash(:error, "This room is full")
+             |> push_navigate(to: ~p"/")}
+
+          {:error, :archived} ->
+            {:ok,
+             socket
+             |> put_flash(:error, "This room is archived")
+             |> push_navigate(to: ~p"/")}
+
+          {:error, _} ->
+            {:ok,
+             socket
+             |> put_flash(:error, "Could not join room")
+             |> push_navigate(to: ~p"/")}
+        end
+    end
+  end
+
+  defp mount_room(socket, room, user) do
+    if connected?(socket) do
+      RoomSupervisor.ensure_room_started(room.id)
       Phoenix.PubSub.subscribe(BlitzChat.PubSub, "room:#{room.id}")
 
-      # Track presence
       Presence.track(self(), "room:#{room.id}", user.id, %{
         username: user.username,
         display_name: user.display_name,
@@ -25,7 +60,6 @@ defmodule BlitzChatWeb.RoomLive do
         joined_at: System.system_time(:second)
       })
 
-      # Subscribe to presence changes
       Phoenix.PubSub.subscribe(BlitzChat.PubSub, "room_presence:#{room.id}")
     end
 
@@ -82,6 +116,9 @@ defmodule BlitzChatWeb.RoomLive do
 
           {:error, :empty_body} ->
             {:noreply, socket}
+
+          {:error, :not_member} ->
+            {:noreply, put_flash(socket, :error, "You are not a member of this room")}
 
           {:error, _reason} ->
             {:noreply, put_flash(socket, :error, "Could not send message")}
