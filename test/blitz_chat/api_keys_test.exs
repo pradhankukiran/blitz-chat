@@ -6,7 +6,8 @@ defmodule BlitzChat.ApiKeysTest do
   defp user_fixture(attrs \\ %{}) do
     defaults = %{
       username: "u#{System.unique_integer([:positive])}",
-      display_name: "Test User"
+      display_name: "Test User",
+      password: "password123"
     }
 
     {:ok, user} = Accounts.create_user(Map.merge(defaults, attrs))

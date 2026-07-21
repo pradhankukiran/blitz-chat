@@ -8,7 +8,8 @@ defmodule BlitzChat.Chat.RoomServerTest do
     {:ok, user} =
       Accounts.create_user(%{
         username: "u#{System.unique_integer([:positive])}",
-        display_name: "Test"
+        display_name: "Test",
+        password: "password123"
       })
 
     {:ok, room} =

@@ -9,7 +9,9 @@ defmodule BlitzChatWeb.Endpoint do
     store: :cookie,
     key: "_blitz_chat_key",
     signing_salt: "dzrTI4sP",
-    same_site: "Lax"
+    same_site: "Lax",
+    # Secure cookies in prod (compile-time via prod.exs).
+    secure: Application.compile_env(:blitz_chat, :secure_session, false)
   ]
 
   socket "/live", Phoenix.LiveView.Socket,
@@ -47,7 +49,9 @@ defmodule BlitzChatWeb.Endpoint do
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
     pass: ["*/*"],
-    json_decoder: Phoenix.json_library()
+    json_decoder: Phoenix.json_library(),
+    # Cap request bodies at 1 MB (messages are capped at 5 KB separately).
+    length: 1_000_000
 
   plug Sentry.PlugContext
 

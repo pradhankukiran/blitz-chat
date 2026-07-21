@@ -52,6 +52,8 @@ defmodule BlitzChatWeb.Router do
 
     get "/login", SessionController, :new
     post "/login", SessionController, :create
+    get "/register", SessionController, :new_register
+    post "/register", SessionController, :create_register
     delete "/logout", SessionController, :delete
   end
 

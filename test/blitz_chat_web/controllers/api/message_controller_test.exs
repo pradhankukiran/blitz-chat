@@ -7,7 +7,8 @@ defmodule BlitzChatWeb.Api.MessageControllerTest do
     {:ok, user} =
       Accounts.create_user(%{
         username: "u#{System.unique_integer([:positive])}",
-        display_name: "t"
+        display_name: "t",
+        password: "password123"
       })
 
     user

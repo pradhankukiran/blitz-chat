@@ -3,7 +3,7 @@ defmodule BlitzChatWeb.SessionController do
 
   plug BlitzChatWeb.Plugs.RateLimit,
        [bucket: "login", limit: 10, window_ms: 60_000]
-       when action == :create
+       when action in [:create, :create_register]
 
   def new(conn, _params) do
     if conn.assigns[:current_user] do
@@ -13,32 +13,66 @@ defmodule BlitzChatWeb.SessionController do
     end
   end
 
-  def create(conn, %{"username" => username, "display_name" => display_name}) do
-    case BlitzChat.Accounts.get_user_by_username(username) do
-      nil ->
-        case BlitzChat.Accounts.create_user(%{username: username, display_name: display_name}) do
-          {:ok, user} ->
-            conn
-            |> put_session(:current_user_id, user.id)
-            |> redirect(to: ~p"/")
-
-          {:error, changeset} ->
-            conn
-            |> put_flash(:error, format_errors(changeset))
-            |> render(:new)
-        end
-
-      user ->
+  def create(conn, %{"username" => username, "password" => password}) do
+    case BlitzChat.Accounts.authenticate_user(username, password) do
+      {:ok, user} ->
         conn
+        |> renew_session()
         |> put_session(:current_user_id, user.id)
         |> redirect(to: ~p"/")
+
+      :error ->
+        conn
+        |> put_flash(:error, "Invalid username or password")
+        |> render(:new)
+    end
+  end
+
+  def create(conn, _params) do
+    conn
+    |> put_flash(:error, "Username and password are required")
+    |> render(:new)
+  end
+
+  def new_register(conn, _params) do
+    if conn.assigns[:current_user] do
+      redirect(conn, to: ~p"/")
+    else
+      render(conn, :register)
+    end
+  end
+
+  def create_register(conn, params) do
+    attrs = %{
+      username: params["username"],
+      display_name: params["display_name"],
+      password: params["password"]
+    }
+
+    case BlitzChat.Accounts.register_user(attrs) do
+      {:ok, user} ->
+        conn
+        |> renew_session()
+        |> put_session(:current_user_id, user.id)
+        |> redirect(to: ~p"/")
+
+      {:error, changeset} ->
+        conn
+        |> put_flash(:error, format_errors(changeset))
+        |> render(:register)
     end
   end
 
   def delete(conn, _params) do
     conn
-    |> clear_session()
+    |> renew_session()
     |> redirect(to: ~p"/login")
+  end
+
+  defp renew_session(conn) do
+    conn
+    |> configure_session(renew: true)
+    |> clear_session()
   end
 
   defp format_errors(changeset) do

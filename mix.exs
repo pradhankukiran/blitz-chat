@@ -70,7 +70,8 @@ defmodule BlitzChat.MixProject do
       {:telemetry_metrics_prometheus_core, "~> 1.2"},
       {:sentry, "~> 10.8"},
       {:hackney, "~> 1.20"},
-      {:logger_json, "~> 5.1"}
+      {:logger_json, "~> 5.1"},
+      {:bcrypt_elixir, "~> 3.2"}
     ]
   end
 

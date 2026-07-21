@@ -36,3 +36,6 @@ config :phoenix,
 
 # Synchronous API key last_used_at touch to play nicely with the SQL sandbox
 config :blitz_chat, :api_key_sync_touch, true
+
+# Faster password hashing in tests
+config :bcrypt_elixir, log_rounds: 4

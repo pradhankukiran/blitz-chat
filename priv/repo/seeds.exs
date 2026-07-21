@@ -1,37 +1,71 @@
-import Ecto.Query
-
-alias BlitzChat.Repo
-alias BlitzChat.Accounts.User
+alias BlitzChat.Accounts
+alias BlitzChat.Chat
 alias BlitzChat.Chat.Room
 
-# Users
-{:ok, alice} =
-  %User{}
-  |> User.changeset(%{username: "alice", display_name: "Alice Chen"})
-  |> Repo.insert(on_conflict: :nothing)
+# Demo password for local development only. Documented in README.
+# Never use these credentials in a real deployment.
+demo_password = "password123"
 
-# Promote alice to admin (idempotent across re-runs)
-Repo.update_all(from(u in User, where: u.username == "alice"), set: [admin: true])
+ensure_user = fn attrs ->
+  case Accounts.get_user_by_username(attrs.username) do
+    nil ->
+      case Accounts.register_user(attrs) do
+        {:ok, user} -> user
+        {:error, cs} -> raise "seed user failed: #{inspect(cs.errors)}"
+      end
 
-{:ok, bob} =
-  %User{}
-  |> User.changeset(%{username: "bob", display_name: "Bob Martinez"})
-  |> Repo.insert(on_conflict: :nothing)
+    user ->
+      user
+  end
+end
 
-{:ok, charlie} =
-  %User{}
-  |> User.changeset(%{username: "charlie", display_name: "Charlie Park"})
-  |> Repo.insert(on_conflict: :nothing)
+ensure_room = fn name, description, creator_id ->
+  case Chat.get_room_by_slug(Slug.slugify(name)) do
+    nil ->
+      case Chat.create_room(%{name: name, description: description}, creator_id) do
+        {:ok, room} -> room
+        {:error, cs} -> raise "seed room failed: #{inspect(cs.errors)}"
+      end
 
-# Rooms
+    %Room{} = room ->
+      room
+  end
+end
+
+alice =
+  ensure_user.(%{
+    username: "alice",
+    display_name: "Alice Chen",
+    password: demo_password
+  })
+
+{:ok, _alice} = Accounts.promote_admin(alice)
+
+_bob =
+  ensure_user.(%{
+    username: "bob",
+    display_name: "Bob Martinez",
+    password: demo_password
+  })
+
+_charlie =
+  ensure_user.(%{
+    username: "charlie",
+    display_name: "Charlie Park",
+    password: demo_password
+  })
+
 for {name, desc} <- [
       {"General", "General discussion for the team"},
       {"Engineering", "Technical discussions and code reviews"},
       {"Random", "Off-topic conversations and fun stuff"}
     ] do
-  %Room{created_by: alice.id}
-  |> Room.changeset(%{name: name, description: desc})
-  |> Repo.insert(on_conflict: :nothing)
+  ensure_room.(name, desc, alice.id)
 end
 
-IO.puts("Seeds inserted: 3 users, 3 rooms")
+IO.puts("""
+Seeds complete.
+  Demo users (local only): alice, bob, charlie
+  Password for all: #{demo_password}
+  Admin: alice
+""")

@@ -20,6 +20,9 @@ config :blitz_chat, BlitzChatWeb.Endpoint,
     ]
   ]
 
+# Mark session cookies Secure in production (HTTPS via Caddy).
+config :blitz_chat, :secure_session, true
+
 # Do not print debug messages in production
 config :logger, level: :info
 
