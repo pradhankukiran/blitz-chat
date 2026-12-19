@@ -239,15 +239,28 @@ defmodule BlitzChatWeb.RoomLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex h-screen bg-white">
+    <div class="flex h-screen bg-white" x-data="{ sidebarOpen: false }">
       <Layouts.flash_group flash={@flash} />
 
       <%!-- Sidebar --%>
-      <div class="w-64 border-r border-gray-200 flex flex-col">
+      <div
+        class="w-64 border-r border-gray-200 flex-col bg-white"
+        x-bind:class="sidebarOpen ? 'flex fixed inset-y-0 left-0 z-40 shadow-xl md:static md:shadow-none' : 'hidden md:flex'"
+      >
         <div class="p-4 border-b border-gray-200">
-          <.link navigate={~p"/"} class="text-sm text-gray-500 hover:text-gray-700">
-            &larr; Back to Lobby
-          </.link>
+          <div class="flex items-center justify-between gap-2">
+            <.link navigate={~p"/"} class="text-sm text-gray-500 hover:text-gray-700">
+              &larr; Back to Lobby
+            </.link>
+            <button
+              type="button"
+              class="md:hidden text-gray-400 hover:text-gray-600"
+              x-on:click="sidebarOpen = false"
+              aria-label="Close sidebar"
+            >
+              &times;
+            </button>
+          </div>
           <h2 class="text-lg font-bold text-gray-900 mt-2">{@room.name}</h2>
           <p class="text-xs text-gray-500 mt-1">{@room.description}</p>
         </div>
@@ -273,6 +286,15 @@ defmodule BlitzChatWeb.RoomLive do
 
       <%!-- Main chat area --%>
       <div class="flex-1 flex flex-col min-w-0">
+        <button
+          type="button"
+          class="md:hidden border-b border-gray-200 px-4 py-2 text-left text-sm text-gray-600 hover:bg-gray-50"
+          x-on:click="sidebarOpen = !sidebarOpen"
+          x-bind:aria-expanded="sidebarOpen"
+        >
+          <span x-text="sidebarOpen ? 'Hide details' : 'Rooms and people'"></span>
+        </button>
+
         <div :if={@has_more} class="border-b border-gray-200 px-4 py-2 text-center">
           <button
             id="load-more-messages"

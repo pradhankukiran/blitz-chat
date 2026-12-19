@@ -30,7 +30,8 @@ defmodule BlitzChatWeb.RoomLiveTest do
       {:ok, _} = Chat.create_message(%{body: "message #{i}"}, room.id, user.id)
     end
 
-    {:ok, view, _html} = live(logged_in(conn, user), "/rooms/#{room.slug}")
+    {:ok, view, html} = live(logged_in(conn, user), "/rooms/#{room.slug}")
+    assert html =~ ~s(x-data="{ sidebarOpen: false }")
     assert has_element?(view, "#load-more-messages")
 
     view |> element("#load-more-messages") |> render_click()

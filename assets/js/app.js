@@ -24,6 +24,7 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/blitz_chat"
 import topbar from "../vendor/topbar"
+import Alpine from "../vendor/alpine-csp"
 import {ScrollBottom} from "./hooks/scroll_bottom"
 
 const Hooks = {ScrollBottom, ...colocatedHooks}
@@ -33,7 +34,17 @@ const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
   hooks: Hooks,
+  dom: {
+    onBeforeElUpdated(from, to) {
+      if (from._x_dataStack) {
+        window.Alpine.clone(from, to)
+      }
+    },
+  },
 })
+
+window.Alpine = Alpine
+Alpine.start()
 
 // Show progress bar on live navigation and form submits
 topbar.config({barColors: {0: "#29d"}, shadowColor: "rgba(0, 0, 0, .3)"})
