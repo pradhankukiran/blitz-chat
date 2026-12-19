@@ -7,7 +7,7 @@ defmodule BlitzChatWeb.Plugs.RateLimit do
       bucket: Keyword.fetch!(opts, :bucket),
       limit: Keyword.fetch!(opts, :limit),
       window_ms: Keyword.fetch!(opts, :window_ms),
-      key_fn: Keyword.get(opts, :key_fn, &default_key/1)
+      key_fn: Keyword.get(opts, :key_fn, &__MODULE__.default_key/1)
     }
   end
 
@@ -33,7 +33,8 @@ defmodule BlitzChatWeb.Plugs.RateLimit do
     Hammer.check_rate("#{bucket}:#{key}", window_ms, limit)
   end
 
-  defp default_key(conn) do
+  @doc false
+  def default_key(conn) do
     case conn.assigns[:api_key] do
       %{id: id} -> "key:#{id}"
       _ -> "ip:#{format_ip(conn.remote_ip)}"
