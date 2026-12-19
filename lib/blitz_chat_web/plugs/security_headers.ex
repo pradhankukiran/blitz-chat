@@ -30,7 +30,7 @@ defmodule BlitzChatWeb.Plugs.SecurityHeaders do
       "script-src 'self' 'nonce-#{nonce}'#{swagger_origin}; " <>
       "style-src 'self' 'unsafe-inline'#{swagger_origin}; " <>
       "connect-src 'self' ws: wss:; " <>
-      "img-src 'self' data:#{swagger_origin}; " <>
+      "img-src 'self' data: https:#{swagger_origin}; " <>
       "font-src 'self' data:#{swagger_origin}; " <>
       "frame-ancestors 'none'; " <>
       "base-uri 'self'; " <>

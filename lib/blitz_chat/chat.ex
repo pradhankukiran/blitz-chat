@@ -1,7 +1,7 @@
 defmodule BlitzChat.Chat do
   import Ecto.Query
   alias BlitzChat.Repo
-  alias BlitzChat.Chat.{Room, Message, RoomMembership}
+  alias BlitzChat.Chat.{Room, Message, RoomMembership, Attachment}
 
   # Rooms
 
@@ -159,7 +159,7 @@ defmodule BlitzChat.Chat do
         where: m.room_id == ^room_id,
         order_by: [desc: m.inserted_at],
         limit: ^limit,
-        preload: [:user]
+        preload: [:user, :attachments]
 
     query =
       if before do
@@ -173,14 +173,66 @@ defmodule BlitzChat.Chat do
     |> Enum.reverse()
   end
 
-  def create_message(attrs, room_id, user_id) do
-    %Message{room_id: room_id, user_id: user_id}
-    |> Message.changeset(attrs)
-    |> Repo.insert()
+  def create_message(attrs, room_id, user_id), do: create_message(attrs, room_id, user_id, [])
+
+  def create_message(attrs, room_id, user_id, attachments) do
+    attachment_changesets =
+      Enum.map(attachments, fn attachment ->
+        Attachment.changeset(%Attachment{}, attachment)
+      end)
+
+    Repo.transaction(fn ->
+      case attachment_changesets do
+        list ->
+          if Enum.any?(list, &(not &1.valid?)) do
+            Repo.rollback(Enum.find(list, &(not &1.valid?)))
+          end
+      end
+
+      message =
+        %Message{room_id: room_id, user_id: user_id}
+        |> Message.changeset(attrs)
+        |> Repo.insert()
+        |> case do
+          {:ok, message} -> message
+          {:error, changeset} -> Repo.rollback(changeset)
+        end
+
+      for changeset <- attachment_changesets do
+        changeset
+        |> Ecto.Changeset.put_change(:message_id, message.id)
+        |> Repo.insert()
+        |> case do
+          {:ok, _attachment} -> :ok
+          {:error, changeset} -> Repo.rollback(changeset)
+        end
+      end
+
+      Repo.preload(message, [:user, :attachments])
+    end)
     |> case do
-      {:ok, message} -> {:ok, Repo.preload(message, :user)}
-      error -> error
+      {:ok, message} -> {:ok, message}
+      {:error, reason} -> {:error, reason}
     end
+  end
+
+  def search_messages(room_id, query, opts \\ []) do
+    {limit, _offset} = paginate(opts)
+
+    from(m in Message,
+      where: m.room_id == ^room_id,
+      where:
+        fragment(
+          "to_tsvector('english', ?) @@ websearch_to_tsquery('english', ?)",
+          m.body,
+          ^query
+        ),
+      order_by: [desc: m.inserted_at],
+      limit: ^limit,
+      preload: [:user, :attachments]
+    )
+    |> Repo.all()
+    |> Enum.reverse()
   end
 
   def update_message(message_id, user_id, attrs, opts \\ []) do
@@ -190,7 +242,7 @@ defmodule BlitzChat.Chat do
       |> Message.update_changeset(attrs)
       |> Repo.update()
       |> case do
-        {:ok, updated} -> {:ok, Repo.preload(updated, :user)}
+        {:ok, updated} -> {:ok, Repo.preload(updated, [:user, :attachments])}
         error -> error
       end
     else
@@ -214,7 +266,7 @@ defmodule BlitzChat.Chat do
       {:ok, uuid} ->
         case Repo.get(Message, uuid) do
           nil -> nil
-          message -> Repo.preload(message, :user)
+          message -> Repo.preload(message, [:user, :attachments])
         end
 
       :error ->
@@ -236,7 +288,7 @@ defmodule BlitzChat.Chat do
     from(m in Message,
       order_by: [desc: m.inserted_at],
       limit: ^limit,
-      preload: [:user, :room]
+      preload: [:user, :room, :attachments]
     )
     |> Repo.all()
   end

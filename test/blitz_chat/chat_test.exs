@@ -140,6 +140,44 @@ defmodule BlitzChat.ChatTest do
     end
   end
 
+  describe "search_messages/3" do
+    test "finds messages using Postgres full-text search" do
+      creator = user_fixture()
+      room = room_fixture(creator)
+      {:ok, _} = Chat.create_message(%{body: "deploying elixir services"}, room.id, creator.id)
+      {:ok, _} = Chat.create_message(%{body: "unrelated banana message"}, room.id, creator.id)
+
+      results = Chat.search_messages(room.id, "elixir")
+      assert Enum.any?(results, &(&1.body =~ "elixir"))
+      refute Enum.any?(results, &(&1.body =~ "banana"))
+    end
+  end
+
+  describe "create_message/4 with attachments" do
+    test "persists and preloads attachments" do
+      creator = user_fixture()
+      room = room_fixture(creator)
+
+      {:ok, message} =
+        Chat.create_message(
+          %{body: "see attached"},
+          room.id,
+          creator.id,
+          [
+            %{
+              filename: "notes.txt",
+              content_type: "text/plain",
+              size: 12,
+              url: "/uploads/notes.txt"
+            }
+          ]
+        )
+
+      assert length(message.attachments) == 1
+      assert hd(message.attachments).filename == "notes.txt"
+    end
+  end
+
   describe "room stats and recent messages" do
     test "list_rooms_with_stats includes counts and last activity" do
       creator = user_fixture()

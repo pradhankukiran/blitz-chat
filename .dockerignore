@@ -23,6 +23,7 @@ docker-compose*.yml
 
 # Static assets get rebuilt inside the image
 priv/static/assets/
+priv/static/uploads/
 
 # Secrets / env
 .env*

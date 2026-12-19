@@ -62,7 +62,6 @@ defmodule BlitzChat.MixProject do
       {:telemetry_poller, "~> 1.3"},
       {:gettext, "~> 1.1"},
       {:jason, "~> 1.4"},
-      {:dns_cluster, "~> 0.3"},
       {:bandit, "~> 1.16"},
       {:open_api_spex, "~> 3.22"},
       {:petal_components, "~> 4.19"},
@@ -72,7 +71,18 @@ defmodule BlitzChat.MixProject do
       {:sentry, "~> 14.2"},
       {:finch, "~> 0.25"},
       {:logger_json, "~> 7.0"},
-      {:bcrypt_elixir, "~> 4.0"}
+      {:bcrypt_elixir, "~> 4.0"},
+      {:mdex, "~> 0.15"},
+      {:libcluster, "~> 3.6"},
+      {:phoenix_pubsub_redis, "~> 3.1"},
+      {:oban, "~> 2.24"},
+      {:swoosh, "~> 1.31"},
+      {:gen_smtp, "~> 1.3"},
+      {:pigeon, "~> 2.1"},
+      {:ex_aws, "~> 2.8"},
+      {:ex_aws_s3, "~> 2.6"},
+      {:image, "~> 1.3"},
+      {:req, "~> 0.7"}
     ]
   end
 

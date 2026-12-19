@@ -4,6 +4,7 @@ defmodule BlitzChatWeb.RoomLive do
   alias BlitzChat.Chat
   alias BlitzChat.Chat.{Message, Room, RoomSupervisor}
   alias BlitzChatWeb.Presence
+  alias PetalComponents.Chat, as: ChatUI
 
   @impl true
   def mount(%{"slug" => slug}, _session, socket) do
@@ -85,12 +86,42 @@ defmodule BlitzChatWeb.RoomLive do
      |> assign(:oldest_message_at, oldest)
      |> assign(:has_more, length(messages) == 50)
      |> assign(:editing_message_id, nil)
+     |> assign(:search_query, "")
+     |> allow_upload(:attachments,
+       accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt),
+       max_entries: 3,
+       max_file_size: 5_000_000,
+       auto_upload: true
+     )
      |> stream(:messages, messages), temporary_assigns: []}
   end
 
   @impl true
   def handle_event("send_message", %{"body" => body}, socket) when is_binary(body) do
     body = String.trim(body)
+
+    attachments =
+      consume_uploaded_entries(socket, :attachments, fn %{path: path}, entry ->
+        binary = File.read!(path)
+        binary = BlitzChat.Uploads.optimize_image(binary, entry.client_type)
+
+        case BlitzChat.Storage.store(binary, entry.client_name, entry.client_type) do
+          {:ok, url} ->
+            {:ok,
+             %{
+               filename: entry.client_name,
+               content_type: entry.client_type,
+               size: byte_size(binary),
+               url: url
+             }}
+
+          {:error, _reason} ->
+            {:ok, nil}
+        end
+      end)
+      |> Enum.reject(&is_nil/1)
+
+    body = if body == "" and attachments != [], do: "(attachment)", else: body
 
     cond do
       body == "" ->
@@ -111,7 +142,8 @@ defmodule BlitzChatWeb.RoomLive do
         case Chat.RoomServer.send_message(
                socket.assigns.room.id,
                socket.assigns.current_user.id,
-               body
+               body,
+               attachments
              ) do
           {:ok, _message} ->
             {:noreply, stop_typing(socket)}
@@ -135,6 +167,48 @@ defmodule BlitzChatWeb.RoomLive do
   end
 
   def handle_event("send_message", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("cancel_upload", %{"ref" => ref}, socket) do
+    {:noreply, cancel_upload(socket, :attachments, ref)}
+  end
+
+  @impl true
+  def handle_event("search_messages", %{"q" => query}, socket) when is_binary(query) do
+    query = String.trim(query)
+    room_id = socket.assigns.room.id
+
+    if query == "" do
+      messages = Chat.list_messages(room_id, limit: 50)
+
+      oldest =
+        case messages do
+          [%{inserted_at: at} | _] -> at
+          _ -> nil
+        end
+
+      {:noreply,
+       socket
+       |> assign(:search_query, "")
+       |> assign(:oldest_message_at, oldest)
+       |> assign(:has_more, length(messages) == 50)
+       |> stream(:messages, messages, reset: true)}
+    else
+      results = Chat.search_messages(room_id, query, limit: 100)
+
+      {:noreply,
+       socket
+       |> assign(:search_query, query)
+       |> assign(:has_more, false)
+       |> stream(:messages, results, reset: true)}
+    end
+  end
+
+  def handle_event("search_messages", _params, socket), do: {:noreply, socket}
+
+  def handle_event("clear_search", _params, socket) do
+    handle_event("search_messages", %{"q" => ""}, socket)
+  end
 
   @impl true
   def handle_event("typing", _params, socket) do
@@ -314,7 +388,11 @@ defmodule BlitzChatWeb.RoomLive do
 
   @impl true
   def handle_info({:new_message, %Message{} = message}, socket) do
-    {:noreply, stream_insert(socket, :messages, message, limit: -200)}
+    if socket.assigns.search_query == "" do
+      {:noreply, stream_insert(socket, :messages, message, limit: -200)}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_info({:message_updated, %Message{} = message}, socket) do
@@ -493,7 +571,41 @@ defmodule BlitzChatWeb.RoomLive do
           <span x-text="sidebarOpen ? 'Hide details' : 'Rooms and people'"></span>
         </button>
 
-        <div :if={@has_more} class="border-b border-gray-200 bg-white px-4 py-2 text-center">
+        <form
+          phx-submit="search_messages"
+          id="search-messages-form"
+          class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-4 py-2"
+        >
+          <.input
+            type="search"
+            name="q"
+            id="message-search"
+            value={@search_query}
+            placeholder="Search messages..."
+            class="min-w-40 flex-1"
+          />
+          <.button type="submit" variant="ghost" color="gray" size="xs">
+            Search
+          </.button>
+          <.button
+            :if={@search_query != ""}
+            type="button"
+            variant="ghost"
+            color="gray"
+            size="xs"
+            phx-click="clear_search"
+          >
+            Clear
+          </.button>
+          <.badge :if={@search_query != ""} color="info" variant="soft" size="xs">
+            Results for “{@search_query}”
+          </.badge>
+        </form>
+
+        <div
+          :if={@has_more and @search_query == ""}
+          class="border-b border-gray-200 bg-white px-4 py-2 text-center"
+        >
           <.button
             id="load-more-messages"
             type="button"
@@ -501,7 +613,6 @@ defmodule BlitzChatWeb.RoomLive do
             variant="ghost"
             color="gray"
             size="xs"
-            loading={false}
           >
             Load older messages
           </.button>
@@ -519,15 +630,24 @@ defmodule BlitzChatWeb.RoomLive do
               id="empty-chat"
               variant="compact"
               size="sm"
-              title="No messages yet"
-              description="Say hello to start the conversation."
+              title={if @search_query == "", do: "No messages yet", else: "No matching messages"}
+              description={
+                if @search_query == "",
+                  do: "Say hello to start the conversation.",
+                  else: "Try a different search phrase."
+              }
               class="hidden only:block"
             />
 
-            <div :for={{dom_id, message} <- @streams.messages} id={dom_id} class="flex gap-3">
-              <.avatar name={message.user.display_name} size="sm" random_color />
-              <div class="min-w-0 flex-1">
-                <div class="flex items-baseline gap-2">
+            <div :for={{dom_id, message} <- @streams.messages} id={dom_id}>
+              <ChatUI.chat_message role={
+                if message.user_id == @current_user.id, do: "user", else: "assistant"
+              }>
+                <:avatar>
+                  <.avatar name={message.user.display_name} size="sm" random_color />
+                </:avatar>
+
+                <div class="flex flex-wrap items-baseline gap-2">
                   <span class="text-sm font-semibold text-gray-900">
                     {message.user.display_name}
                   </span>
@@ -555,7 +675,7 @@ defmodule BlitzChatWeb.RoomLive do
                       class="w-full"
                     />
                     <div class="flex gap-2">
-                      <.button type="submit" size="xs" loading={false}>
+                      <.button type="submit" size="xs">
                         Save
                       </.button>
                       <.button
@@ -570,7 +690,44 @@ defmodule BlitzChatWeb.RoomLive do
                     </div>
                   </form>
                 <% else %>
-                  <p class="mt-0.5 break-words text-sm text-gray-700">{message.body}</p>
+                  <div class="mt-1 break-words text-sm text-gray-700">
+                    <ChatUI.markdown content={message.body} />
+                  </div>
+
+                  <div
+                    :if={message.attachments != []}
+                    class="mt-2 flex flex-wrap gap-2"
+                  >
+                    <div :for={attachment <- message.attachments} class="max-w-full">
+                      <%= if String.starts_with?(attachment.content_type || "", "image/") do %>
+                        <.a
+                          to={attachment.url}
+                          link_type="a"
+                          target="_blank"
+                          rel="noopener"
+                          class="block"
+                        >
+                          <img
+                            src={attachment.url}
+                            alt={attachment.filename}
+                            class="max-h-48 max-w-full rounded-lg border border-gray-200"
+                          />
+                        </.a>
+                      <% else %>
+                        <.a
+                          to={attachment.url}
+                          link_type="a"
+                          target="_blank"
+                          rel="noopener"
+                          class="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-100"
+                        >
+                          <.icon name="hero-paper-clip" class="size-3.5" />
+                          <span class="max-w-[14rem] truncate">{attachment.filename}</span>
+                        </.a>
+                      <% end %>
+                    </div>
+                  </div>
+
                   <div
                     :if={can_manage_message?(@current_user, @room, message)}
                     class="mt-1 flex gap-1"
@@ -600,7 +757,7 @@ defmodule BlitzChatWeb.RoomLive do
                     </.button>
                   </div>
                 <% end %>
-              </div>
+              </ChatUI.chat_message>
             </div>
           </div>
 
@@ -627,26 +784,76 @@ defmodule BlitzChatWeb.RoomLive do
             phx-submit="send_message"
             phx-change="typing"
             id="send-message-form"
-            class="flex gap-2"
+            class="space-y-2"
+            phx-drop-target={@uploads.attachments.ref}
           >
-            <.input
-              type="text"
-              name="body"
-              id="message-body"
-              placeholder="Type a message..."
-              autocomplete="off"
-              maxlength="5000"
-              required
-              autofocus
-              class="flex-1"
-            />
-            <.button type="submit" loading={false}>
-              Send
-            </.button>
+            <div class="flex gap-2">
+              <.input
+                type="text"
+                name="body"
+                id="message-body"
+                placeholder="Type a message..."
+                autocomplete="off"
+                maxlength="5000"
+                autofocus
+                class="flex-1"
+              />
+              <.button type="submit">
+                Send
+              </.button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <.live_file_input upload={@uploads.attachments} class="text-xs text-gray-500" />
+              <span class="text-xs text-gray-400">
+                Images, PDF, or text · up to 5 MB
+              </span>
+            </div>
+
+            <div
+              :if={@uploads.attachments.entries != []}
+              class="flex flex-wrap gap-2"
+            >
+              <div
+                :for={entry <- @uploads.attachments.entries}
+                class="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-600"
+              >
+                <span class="max-w-[12rem] truncate">{entry.client_name}</span>
+                <span class="text-[10px] text-gray-400">{entry.progress}%</span>
+                <button
+                  type="button"
+                  class="text-gray-400 hover:text-danger-600"
+                  phx-click="cancel_upload"
+                  phx-value-ref={entry.ref}
+                  aria-label="Remove upload"
+                >
+                  &times;
+                </button>
+                <p
+                  :for={error <- upload_errors(@uploads.attachments, entry)}
+                  class="text-xs text-danger-600"
+                >
+                  {upload_error_message(error)}
+                </p>
+              </div>
+            </div>
+
+            <p
+              :for={error <- upload_errors(@uploads.attachments)}
+              class="text-xs text-danger-600"
+            >
+              {upload_error_message(error)}
+            </p>
           </form>
         </div>
       </div>
     </div>
     """
   end
+
+  defp upload_error_message(:too_large), do: "File is too large (max 5 MB)"
+  defp upload_error_message(:too_many_files), do: "Too many files selected (max 3)"
+  defp upload_error_message(:not_accepted), do: "File type is not allowed"
+  defp upload_error_message(:external_already_uploaded), do: "File was already uploaded"
+  defp upload_error_message(_), do: "Upload failed"
 end

@@ -28,6 +28,33 @@ if config_env() == :prod do
          :trust_proxy_headers,
          System.get_env("TRUST_PROXY_HEADERS", "true") in ~w(true 1)
 
+  config :ex_aws,
+    access_key_id: System.get_env("AWS_ACCESS_KEY_ID"),
+    secret_access_key: System.get_env("AWS_SECRET_ACCESS_KEY"),
+    region: System.get_env("AWS_REGION", "us-east-1"),
+    http_client: ExAws.Request.Req
+
+  if endpoint = System.get_env("S3_ENDPOINT") do
+    uri = URI.parse(endpoint)
+
+    config :ex_aws, :s3,
+      scheme: "#{uri.scheme || "https"}://",
+      host: uri.host
+  end
+
+  if smtp_host = System.get_env("SMTP_HOST") do
+    config :blitz_chat, BlitzChat.Mailer,
+      adapter: Swoosh.Adapters.SMTP,
+      relay: smtp_host,
+      port: String.to_integer(System.get_env("SMTP_PORT", "587")),
+      username: System.get_env("SMTP_USERNAME"),
+      password: System.get_env("SMTP_PASSWORD"),
+      ssl: System.get_env("SMTP_SSL", "false") == "true",
+      tls: if(System.get_env("SMTP_TLS", "true") == "true", do: :always, else: :never),
+      auth: :always,
+      retries: 1
+  end
+
   if dsn = System.get_env("SENTRY_DSN") do
     config :sentry,
       dsn: dsn,

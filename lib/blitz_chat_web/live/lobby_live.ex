@@ -91,6 +91,7 @@ defmodule BlitzChatWeb.LobbyLive do
                socket.assigns.current_user.id
              ) do
           {:ok, room} ->
+            _ = BlitzChat.Notifications.enqueue_room_created(room)
             Phoenix.PubSub.broadcast(BlitzChat.PubSub, "lobby", {:room_created, room})
             {:noreply, push_navigate(socket, to: ~p"/rooms/#{room.slug}")}
 

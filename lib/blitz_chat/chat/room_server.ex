@@ -16,20 +16,20 @@ defmodule BlitzChat.Chat.RoomServer do
     GenServer.start_link(__MODULE__, room_id, name: via(room_id))
   end
 
-  def send_message(room_id, user_id, body) do
-    send_message(room_id, user_id, body, 2)
+  def send_message(room_id, user_id, body, attachments \\ []) do
+    send_message(room_id, user_id, body, attachments, 2)
   end
 
-  defp send_message(room_id, user_id, body, retries_left) do
+  defp send_message(room_id, user_id, body, attachments, retries_left) do
     case Chat.RoomSupervisor.ensure_room_started(room_id) do
       {:ok, _pid} ->
         try do
-          GenServer.call(via(room_id), {:send_message, user_id, body})
+          GenServer.call(via(room_id), {:send_message, user_id, body, attachments})
         catch
           :exit, reason ->
             if retries_left > 0 and retryable_exit?(reason) do
               Process.sleep(10)
-              send_message(room_id, user_id, body, retries_left - 1)
+              send_message(room_id, user_id, body, attachments, retries_left - 1)
             else
               {:error, :room_unavailable}
             end
@@ -78,7 +78,7 @@ defmodule BlitzChat.Chat.RoomServer do
   end
 
   @impl true
-  def handle_call({:send_message, user_id, body}, _from, state) do
+  def handle_call({:send_message, user_id, body, attachments}, _from, state) do
     cond do
       not is_binary(body) or String.trim(body) == "" ->
         {:reply, {:error, :empty_body}, state}
@@ -90,7 +90,7 @@ defmodule BlitzChat.Chat.RoomServer do
         {:reply, {:error, :not_member}, state}
 
       true ->
-        case Chat.create_message(%{body: body}, state.room_id, user_id) do
+        case Chat.create_message(%{body: body}, state.room_id, user_id, attachments) do
           {:ok, message} ->
             Phoenix.PubSub.broadcast(
               BlitzChat.PubSub,

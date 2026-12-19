@@ -57,6 +57,17 @@ config :petal_components,
        :error_translator_function,
        {BlitzChatWeb.CoreComponents, :translate_error}
 
+config :blitz_chat, Oban,
+  repo: BlitzChat.Repo,
+  queues: [default: 10, notifications: 10],
+  plugins: [Oban.Plugins.Pruner],
+  notifier: Oban.Notifiers.PG
+
+config :blitz_chat, BlitzChat.Mailer, adapter: Swoosh.Adapters.Local
+config :swoosh, :api_client, Swoosh.ApiClient.Req
+
+config :ex_aws, http_client: ExAws.Request.Req
+
 # Trust reverse-proxy forwarding headers only when explicitly enabled (e.g. behind Caddy)
 config :blitz_chat, :trust_proxy_headers, false
 

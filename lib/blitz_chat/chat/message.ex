@@ -10,6 +10,7 @@ defmodule BlitzChat.Chat.Message do
 
     belongs_to :room, BlitzChat.Chat.Room
     belongs_to :user, BlitzChat.Accounts.User
+    has_many :attachments, BlitzChat.Chat.Attachment
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end

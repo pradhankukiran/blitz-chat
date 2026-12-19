@@ -40,3 +40,10 @@ config :blitz_chat, :api_key_sync_touch, true
 
 # Faster password hashing in tests
 config :bcrypt_elixir, log_rounds: 4
+
+config :blitz_chat, Oban,
+  testing: :inline,
+  queues: false,
+  plugins: false
+
+config :blitz_chat, BlitzChat.Mailer, adapter: Swoosh.Adapters.Test
