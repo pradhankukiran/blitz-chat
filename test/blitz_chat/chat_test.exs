@@ -205,7 +205,9 @@ defmodule BlitzChat.ChatTest do
 
       messages = Chat.list_messages(room.id, limit: 1_000_000)
       assert length(messages) <= 100
-      assert messages == Enum.sort_by(messages, & &1.inserted_at)
+
+      assert messages ==
+               Enum.sort(messages, &(DateTime.compare(&1.inserted_at, &2.inserted_at) != :gt))
     end
 
     test "respects :before cutoff" do
