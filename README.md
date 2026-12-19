@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src=".github/banner.svg" alt="BlitzChat" width="440"/>
+<img src=".github/banner.svg" alt="BlitzChat" width="420"/>
 
-### Real-time chat, powered by the BEAM.
+### Real-time chat powered by the BEAM
 
-Phoenix 1.8 · LiveView 1.2 · PetalComponents · Tailwind CSS v4 · Per-room GenServers · REST API
+Phoenix 1.8 · LiveView · PetalComponents · PostgreSQL
 
 <br>
 
@@ -12,67 +12,50 @@ Phoenix 1.8 · LiveView 1.2 · PetalComponents · Tailwind CSS v4 · Per-room Ge
 [![Phoenix](https://img.shields.io/badge/Phoenix-1.8-FD4F00?logo=phoenixframework&logoColor=white)](https://phoenixframework.org/)
 [![LiveView](https://img.shields.io/badge/LiveView-1.2-FF6B6B)](https://hexdocs.pm/phoenix_live_view/)
 [![PetalComponents](https://img.shields.io/badge/PetalComponents-4.19-0EA5E9)](https://petal.build/components)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Alpine.js](https://img.shields.io/badge/Alpine.js-3.17_CSP-8BC0D0?logo=alpine.js&logoColor=white)](https://alpinejs.dev/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
-[![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)](https://prometheus.io/)
-[![Sentry](https://img.shields.io/badge/Sentry-integrated-362D59?logo=sentry&logoColor=white)](https://sentry.io/)
-[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](https://www.openapis.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 </div>
 
----
+## Overview
 
-## ✨ Features
+BlitzChat is a Phoenix LiveView chat application with per-room GenServers, guest-first access,
+full-text message search, file and image attachments, scoped REST API keys, and optional
+production integrations for Redis PubSub, S3 storage, email, push notifications, webhooks, and
+clustering.
 
-- **⚡ Instant delivery** — LiveView + PubSub push messages in under 100ms
-- **👤 Guest-first access** — Enter the lobby directly with a friendly generated identity; edit your display name anytime
-- **🎨 Polished PetalComponents UI** — Responsive lobby and rooms, toasts, modals, avatars, empty states, and loading states
-- **💬 Rich rooms** — Presence, typing indicators, message history, edit/delete, room archive/delete, and new-message indicator
-- **🧠 Per-room OTP** — Each chat room is an isolated, supervised GenServer. Crash-safe, idle-shutdown after 5m
-- **🚪 Room membership** — open-join with membership checks, max_members, archived-room lockout
-- **🔑 API key management** — Create and revoke scoped API keys from `/settings/api-keys`
-- **🔐 REST API** — OpenAPI 3.0 spec, Swagger UI (dev), Bearer-token auth, scope-enforced endpoints
-- **🛡 Rate limiting** — Per-user, per-API-key, per-IP buckets (Hammer + ETS)
-- **📊 Full observability** — Token-protected Prometheus `/metrics`, Sentry, structured JSON logs, admin LiveDashboard
-- **🐳 Deploy anywhere** — Multi-stage Dockerfile + prod `docker-compose` with Caddy (auto-TLS)
-- **🚑 Health probes** — `/health` (liveness) and `/ready` (DB + supervisor) for Kubernetes or compose
-- **🧪 Tested** — Contexts, GenServers, plugs, REST, LiveView UI, and auth/admin flows
+Visitors enter the lobby directly with an automatically generated guest identity and can edit
+their display name at any time. There is no public login page.
 
-## 🧭 Architecture
+## Stack
 
-```
-┌─────────────┐     ┌───────────────────────────────────┐     ┌──────────┐
-│   Browser   │◄─WS─┤  Phoenix Endpoint (Bandit)        │──►──┤ Postgres │
-└─────────────┘     │                                   │     └──────────┘
-                    │  Router → Pipelines               │
- REST (Bearer) ────►│   ├─ :browser  (CSP, CSRF, HSTS)  │     ┌──────────┐
-                    │   ├─ :api_auth (read scope)       │─────┤  Caddy   │
-                    │   └─ :api_auth_write (write)      │     │  (TLS)   │
-                    │                                   │     └──────────┘
-                    │  RoomSupervisor (DynamicSupv.)    │
-                    │   ├─ RoomServer room:a  (GenSrv)  │
-                    │   ├─ RoomServer room:b  (GenSrv)  │
-                    │   └─ ...                          │
-                    │                                   │
-                    │  TaskSupervisor   PubSub          │
-                    │  Presence         Telemetry       │
-                    └───────────────────────────────────┘
-```
+- Elixir 1.20 / Erlang OTP 28
+- Phoenix 1.8 and Phoenix LiveView 1.2
+- PetalComponents 4.19 and Tailwind CSS v4
+- Alpine.js CSP build for small client-side interactions
+- PostgreSQL, Ecto, and Postgres full-text search
+- Hammer and ETS for rate limiting
+- Oban for background jobs
+- Swoosh for email, Pigeon for FCM push, Req for webhooks
+- libcluster for clustering and phoenix_pubsub_redis for Redis PubSub
+- ExAws S3 and Image (libvips) for attachments
 
-Each room spawns a named `GenServer` on first use, **persists every message synchronously** (no in-memory buffer, no data loss on crash), broadcasts via `Phoenix.PubSub`, and idle-shuts-down after 5 minutes of silence. Rooms are open-join: the first visit creates a membership; `max_members` and archived rooms are enforced.
+## Features
 
-## 🎨 UI stack
+- Direct guest access with friendly generated names, editable profiles, and avatars
+- Public rooms with membership checks, capacity limits, and archive/delete controls
+- Real-time messaging with LiveView streams, typing indicators, presence, and new-message indicator
+- Markdown message rendering with PetalComponents.Chat
+- Message edit/delete for authors and room managers
+- Message history paging and full-text search
+- File and image attachments with optional image resizing and S3 storage
+- Room and API-key counts, recent messages, and live online totals in the lobby
+- REST API under `/api/v1` with scoped Bearer keys
+- API key management UI at `/settings/api-keys`
+- Admin sign-in at `/admin/login` and LiveDashboard at `/admin/metrics`
+- Structured JSON logs, Sentry integration, and Prometheus metrics
+- Custom 404/500 pages, nonce-based CSP, security headers, and rate limiting
 
-- **PetalComponents 4.19** — HEEx component library for LiveView (cards, modals, fields, tables, badges, alerts, toasts, empty states)
-- **Tailwind CSS v4** — Styling with `@tailwindcss/forms` and Heroicons
-- **Alpine.js CSP build** — Small client-side interactions without `unsafe-eval` (responsive room sidebar)
-- **Phoenix LiveView 1.2** — Streams, presence, form recovery, loading states, and real-time updates
-- **daisyUI removed** — PetalComponents is the single design system
-
-## 🚀 Quick start
+## Quick start
 
 ### Local development
 
@@ -80,193 +63,166 @@ Each room spawns a named `GenServer` on first use, **persists every message sync
 git clone https://github.com/pradhankukiran/blitz-chat.git
 cd blitz-chat
 
-# Start Postgres
 docker compose up -d db
-
-# Install deps, create DB, run migrations, seed
 mix setup
-
-# Start the server (IEx for hot reload)
 iex -S mix phx.server
 ```
 
-Open http://localhost:4000. Visitors enter the lobby directly as automatic guest users
-(no login page). `mix setup` seeds default rooms (**General**, **Engineering**, **Random**)
-and welcome messages.
+Open http://localhost:4000. `mix setup` creates the database, runs migrations, and seeds
+default rooms (**General**, **Engineering**, **Random**) with welcome messages.
 
-To create an admin account, set `ADMIN_USERNAME` and `ADMIN_PASSWORD` and run:
+To create or promote an admin account:
 
 ```bash
-mix run priv/repo/seeds.exs
+ADMIN_USERNAME=admin ADMIN_PASSWORD=your-password mix run priv/repo/seeds.exs
 ```
 
-Then sign in at `/admin/login`. API keys are managed at `/settings/api-keys`.
+Then sign in at `/admin/login`.
 
-### Production (Docker + Caddy auto-TLS)
+### Environment
+
+Copy `.env.example` to `.env` for production configuration. Required production variables:
+
+- `DATABASE_URL`
+- `SECRET_KEY_BASE`
+- `PHX_HOST`
+- `METRICS_TOKEN`
+
+Common optional variables:
+
+- `DATABASE_SSL`, `DATABASE_SSL_CA`, `POOL_SIZE`, `PORT`
+- `TRUST_PROXY_HEADERS` (default `true` in production)
+- `ADMIN_USERNAME`, `ADMIN_PASSWORD` (used by seeding)
+- `REDIS_URL` (enables Redis PubSub adapter)
+- `CLUSTER_DNS_QUERY` or `CLUSTER_STRATEGY=gossip` (enables libcluster)
+- `S3_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_ENDPOINT`, `S3_PUBLIC_BASE_URL`
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_SSL`, `MAIL_FROM`
+- `NOTIFY_EMAIL`, `NOTIFY_WEBHOOK_URL`
+- `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON`
+- `SENTRY_DSN`
+
+Unset optional integrations stay inactive. Attachments fall back to local files under
+`priv/static/uploads` when S3 is not configured.
+
+## Production
 
 ```bash
 cp .env.example .env
-# Required: POSTGRES_PASSWORD, SECRET_KEY_BASE (mix phx.gen.secret),
-#           PHX_HOST, METRICS_TOKEN (openssl rand -hex 32)
-
 docker compose -f docker-compose.prod.yml up -d --build
-
-# Always run migrations after deploy / image upgrade
 docker compose -f docker-compose.prod.yml exec app /app/bin/migrate
-# Seed default rooms and welcome messages (idempotent)
 docker compose -f docker-compose.prod.yml exec app /app/bin/seed
 ```
 
-Caddy issues Let's Encrypt certificates automatically on first boot (~30s).
+The Docker image contains three release tasks:
 
-#### Deploy notes
+- `/app/bin/migrate` runs Ecto migrations.
+- `/app/bin/seed` idempotently seeds default rooms and welcome messages, and creates or promotes an
+  admin when `ADMIN_USERNAME` is set.
+- `/app/bin/server` starts the application.
 
-- **Migrations**: the app container does not auto-migrate. Run `/app/bin/migrate` after every deploy.
-- **Resource limits**: prod compose sets memory/CPU caps on `app`, `db`, and `caddy` as a baseline; tune for your host.
-- **Database TLS**: TLS is verified against the system CA store by default. Set `DATABASE_SSL_CA=/path/to/ca.pem` to pin a custom CA. Compose on a private network can use `DATABASE_SSL=false`.
-- **Reverse proxy**: `TRUST_PROXY_HEADERS=true` is the production default so rate limiting uses the client IP from trusted proxy headers. Set it to `false` if port 4000 is exposed directly.
-- **Backups**: Postgres data lives in the `db_data` volume. Example snapshot:
+On Railway, the service start command runs migrations, seeding, and then the server.
 
-  ```bash
-  docker compose -f docker-compose.prod.yml exec db \
-    pg_dump -U blitz_chat blitz_chat_prod > backup-$(date +%F).sql
-  ```
+Deployment notes:
 
-- **Metrics scrape**: Prometheus must send `Authorization: Bearer $METRICS_TOKEN` or header `x-metrics-token: $METRICS_TOKEN`.
-- **Single-node**: room GenServers and ETS rate limits are process-local. Run one app instance (or sticky sessions + distributed process strategy) until you add multi-node room placement.
+- Run migrations after every upgrade if not using the startup command above.
+- `DATABASE_SSL=true` verifies TLS against the system CA store. Set `DATABASE_SSL_CA` to pin a
+  custom CA, or set `DATABASE_SSL=false` on a private network.
+- Rate limiting is process-local with ETS. Room GenServers are also node-local. Use one instance,
+  or configure Redis PubSub and clustering for multi-node deployments.
+- `TRUST_PROXY_HEADERS=true` expects a reverse proxy such as Caddy that sets forwarding headers.
+  Set it to `false` if port 4000 is exposed directly.
 
-## 📡 REST API
+## REST API
 
-All endpoints versioned under `/api/v1` and require `Authorization: Bearer <api-key>`.
+All endpoints are under `/api/v1` and require `Authorization: Bearer <api-key>`.
 
-Message list/create and room stats require the API key owner to be able to access the room (open-join membership).
+| Method | Path | Scope | Description |
+|--------|------|-------|-------------|
+| GET | `/rooms` | `:read` | List active rooms |
+| GET | `/rooms/:id` | `:read` | Show a room |
+| POST | `/rooms` | `:write` | Create a room |
+| GET | `/rooms/:room_id/messages` | `:read` | List messages |
+| POST | `/rooms/:room_id/messages` | `:write` | Send a message |
+| GET | `/rooms/:room_id/stats` | `:read` | Live room process stats |
 
-| Method | Path                          | Scope    | Description                          |
-|--------|-------------------------------|----------|--------------------------------------|
-| GET    | `/rooms`                      | `:read`  | List rooms (paginated, max 100)      |
-| GET    | `/rooms/:id`                  | `:read`  | Show a room                          |
-| POST   | `/rooms`                      | `:write` | Create a room (creator auto-joins)   |
-| GET    | `/rooms/:room_id/messages`    | `:read`  | List messages in a room              |
-| POST   | `/rooms/:room_id/messages`    | `:write` | Send a message (author = key owner)  |
-| GET    | `/rooms/:room_id/stats`       | `:read`  | Live per-process stats               |
-
-Errors always use the same envelope:
+Errors use a consistent envelope:
 
 ```json
 { "error": { "code": "validation_failed", "message": "Invalid input", "details": { "body": ["can't be blank"] } } }
 ```
 
-## 🧩 Project structure
+## Project structure
 
-```
+```text
 lib/
 ├─ blitz_chat/
-│  ├─ accounts/            User schema, friendly guest identities + display names
-│  ├─ api_keys/            API key schema + context (scopes, expiry, usage)
-│  ├─ chat/                Room, Message, Membership schemas
-│  │  ├─ room_server.ex    Per-room GenServer (persist-then-broadcast)
-│  │  └─ room_supervisor   DynamicSupervisor with race-safe start/restart
-│  ├─ rate_limiter.ex      Hammer ETS rate limiter
-│  ├─ seeds.ex             Idempotent production seeds (rooms + welcome messages)
-│  └─ release.ex           Release migration + seed tasks (bin/migrate, bin/seed)
+│  ├─ accounts/            Users, guest identities, display names
+│  ├─ api_keys/            Scoped API keys
+│  ├─ chat/                Rooms, messages, attachments, memberships
+│  │  ├─ room_server.ex    Per-room GenServer
+│  │  └─ room_supervisor.ex
+│  ├─ workers/             Oban notification and webhook workers
+│  ├─ mailer.ex            Swoosh mailer
+│  ├─ notifications.ex     Oban job enqueueing
+│  ├─ push.ex              Pigeon FCM dispatcher
+│  ├─ storage.ex           S3/local attachment storage
+│  ├─ uploads.ex           Image resizing
+│  ├─ seeds.ex             Idempotent seed data
+│  └─ release.ex           Release migrate/seed tasks
 └─ blitz_chat_web/
-   ├─ components/          PetalComponents-backed layouts and UI helpers
-   ├─ controllers/
-   │  ├─ api/              REST (versioned /api/v1, FallbackController)
-   │  ├─ health_controller  /health + /ready
-   │  ├─ error_html/        Branded 404 + 500 pages
-   │  └─ metrics_controller /metrics (Prometheus)
-   ├─ live/                LobbyLive · RoomLive · ApiKeysLive · AdminDashboardLive
-   ├─ plugs/               ApiKeyAuth · MetricsAuth · RateLimit · RemoteIp · SecurityHeaders · SetCurrentUser
+   ├─ components/          Layouts and PetalComponents integration
+   ├─ controllers/         API, health, metrics, session, error pages
+   ├─ live/                LobbyLive, RoomLive, ApiKeysLive, AdminDashboardLive
+   ├─ plugs/               Auth, API keys, rate limits, proxy IPs, security headers
    └─ router.ex
 
 assets/
-├─ css/app.css             Tailwind v4 + PetalComponents theme/forms
-├─ js/app.js               LiveView + Petal hooks + Alpine CSP
-├─ js/hooks/               ScrollBottom (history + new-message indicator)
-└─ vendor/                 alpine-csp · heroicons · topbar
+├─ css/app.css             Tailwind v4 + PetalComponents
+├─ js/app.js               LiveView, Petal hooks, Alpine CSP
+├─ js/hooks/               ScrollBottom
+└─ vendor/                 alpine-csp, heroicons, topbar
 
-config/                    config · dev · prod · runtime · test
-priv/repo/migrations/      migrations (schemas, FKs, indexes, password, API keys, edited_at)
+config/                    config, dev, prod, runtime, test
+priv/repo/migrations/      Ecto migrations
 priv/repo/seeds.exs        Calls BlitzChat.Seeds.run/0
-rel/overlays/bin/          server · migrate · seed
-test/                      ExUnit suite (103 tests)
-
-Dockerfile   docker-compose.prod.yml   Caddyfile   .env.example
+rel/overlays/bin/          server, migrate, seed
+test/                      ExUnit suite
 ```
 
-## 🧪 Testing
+## Testing
 
 ```bash
-mix test             # full suite
-mix precommit        # compile --warnings-as-errors + deps.unlock --unused + format + test
+mix test
+mix precommit
 ```
 
-Coverage includes guest identities and display names, message edit/delete, room archive/delete, production seeding, membership/capacity rules, GenServer concurrency and idle restart, plugs (rate limit, proxy IPs, API key auth, metrics token, CSP), REST controllers, API-key management UI, admin sign-in, and LiveView authorization gates.
+The suite covers contexts, GenServers, seeding, full-text search, attachments, API keys, rate
+limiting, proxy headers, CSP, REST controllers, admin sign-in, and LiveView behavior.
 
-### Light load check (single room)
+## Security
 
-With the server running and a valid API key:
+- Guest sessions use signed cookies; no public login page is exposed.
+- Admin routes require an admin session; `/admin/login` uses bcrypt password checks.
+- Nonce-based CSP with no `unsafe-eval`; Alpine.js uses the CSP build.
+- CSRF protection on mutating browser routes.
+- WebSocket-only LiveView transport with `check_origin` pinned to `PHX_HOST`.
+- Room membership, capacity, archived-room, and author/manager checks.
+- API keys are SHA-256 hashed, scoped, expirable, and revocable.
+- Rate limits on auth, API writes, and LiveView events.
+- Request body limits and message length limits.
+- Required secrets fail fast at startup when missing.
 
-```bash
-# Rough single-room write throughput check (adjust URL/key/room).
-# Expect serial RoomServer + DB latency to bound results on one node.
-for i in $(seq 1 50); do
-  curl -s -o /dev/null -w "%{http_code}\n" \
-    -H "Authorization: Bearer $API_KEY" \
-    -H "Content-Type: application/json" \
-    -d "{\"body\":\"load $i\"}" \
-    "http://localhost:4000/api/v1/rooms/$ROOM_ID/messages" &
-done
-wait
-```
+## Observability
 
-This is a smoke check, not a formal benchmark. Message sends are serialized per room process.
+| Endpoint | Purpose |
+|----------|---------|
+| `/health` | Liveness check |
+| `/ready` | Database and supervisor readiness |
+| `/metrics` | Token-protected Prometheus scrape |
+| `/admin/metrics` | LiveDashboard (admin only) |
 
-## 🔐 Security
+Sentry captures errors when `SENTRY_DSN` is configured. Production logs use structured JSON.
 
-| Layer          | Hardening                                                             |
-|----------------|-----------------------------------------------------------------------|
-| Browser access | Automatic guest sessions with unique identities; no public login page |
-| Admin access   | `/admin` + `/admin/login` role-gated; bcrypt-hashed admin passwords   |
-| Session cookie | Signed cookie; `Secure` flag in production                            |
-| Headers        | Nonce-based CSP, HSTS, Permissions-Policy, Referrer-Policy            |
-| CSRF           | Enforced on all mutating browser routes                               |
-| Transport      | WebSocket-only (longpoll disabled); `check_origin` pinned to PHX_HOST |
-| Rooms          | Membership required to send; open-join; max_members; archived blocked |
-| Messages       | Author/room-admin edit/delete; 5 KB body limit; edited timestamp      |
-| API auth       | Bearer tokens with `:read` / `:write` / `:admin` scopes               |
-| API keys       | SHA-256 hashed, prefix-searchable, expiry + revocation + usage tracking |
-| Rate limits    | Login/admin/register (10/min/IP), API writes (10–60/min/key), LiveView events |
-| Proxy IPs      | Trusted proxy headers enabled in production behind Caddy              |
-| Mass-assignment| FK fields never cast from user input                                  |
-| Metrics        | `/metrics` requires `METRICS_TOKEN` in production                     |
-| Request size   | Plug.Parsers body cap 1 MB; message body max 5 KB                     |
-| Secrets        | Fail-fast on missing `SECRET_KEY_BASE`, `PHX_HOST`, `DATABASE_URL`, `METRICS_TOKEN` |
-
-## 📊 Observability
-
-| Endpoint          | Purpose                                                      |
-|-------------------|--------------------------------------------------------------|
-| `/health`         | Liveness (200 if process alive)                              |
-| `/ready`          | Readiness (DB `SELECT 1` + RoomSupervisor alive, 503 if not) |
-| `/metrics`        | Prometheus scrape (token-protected in prod); no high-cardinality room_id labels |
-| `/admin/metrics`  | Phoenix LiveDashboard (admin only)                           |
-
-Errors forward to Sentry when `SENTRY_DSN` is set at runtime. Logs are structured JSON (`LoggerJSON.Formatters.Basic`) in prod, plain text in dev.
-
-## 🛣 Roadmap
-
-- [x] Message edit / delete
-- [x] PetalComponents UI migration
-- [ ] File and image uploads
-- [ ] Markdown rendering with sanitization
-- [ ] Email / OAuth authentication
-- [ ] Redis backend for rate limiting (horizontal scale)
-- [ ] Multi-node room process distribution
-- [ ] End-to-end encryption
-- [x] GitHub Actions CI pipeline
-
-## 📄 License
+## License
 
 [MIT](LICENSE) © Kiran Pradhan
