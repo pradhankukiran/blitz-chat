@@ -52,7 +52,7 @@ defmodule BlitzChatWeb.Api.MessageController do
     ]
   )
 
-  def create(conn, %{"room_id" => room_id, "body" => body}) do
+  def create(conn, %{"room_id" => room_id, "body" => body}) when is_binary(body) do
     with user_id when not is_nil(user_id) <- conn.assigns.api_key.user_id,
          {:ok, room} <- fetch_room(room_id),
          :ok <- Chat.ensure_can_access_room(room, user_id),
@@ -66,6 +66,8 @@ defmodule BlitzChatWeb.Api.MessageController do
       {:error, _} = err -> err
     end
   end
+
+  def create(_conn, _params), do: {:error, :invalid_message_params}
 
   defp fetch_room(id) do
     case Chat.get_room(id) do

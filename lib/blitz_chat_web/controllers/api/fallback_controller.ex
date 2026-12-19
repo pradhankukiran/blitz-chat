@@ -43,6 +43,12 @@ defmodule BlitzChatWeb.Api.FallbackController do
     |> json(envelope("validation_failed", "Message body cannot be empty"))
   end
 
+  def call(conn, {:error, :invalid_message_params}) do
+    conn
+    |> put_status(422)
+    |> json(envelope("validation_failed", "Message body is required"))
+  end
+
   def call(conn, {:error, %Ecto.Changeset{} = cs}) do
     conn
     |> put_status(422)

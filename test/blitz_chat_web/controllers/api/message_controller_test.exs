@@ -74,6 +74,22 @@ defmodule BlitzChatWeb.Api.MessageControllerTest do
       assert json_response(conn, 403)["error"]["code"] == "insufficient_scope"
     end
 
+    test "returns 422 when body is missing or not a string", %{conn: conn} do
+      owner = user_fixture()
+      raw = key_fixture(owner)
+      room = room_fixture(owner)
+
+      authed_conn = authed(conn, raw)
+
+      resp1 = post(authed_conn, "/api/v1/rooms/#{room.id}/messages", %{})
+      body = json_response(resp1, 422)
+      assert body["error"]["code"] == "validation_failed"
+
+      resp2 = post(authed_conn, "/api/v1/rooms/#{room.id}/messages", %{body: 123})
+      body = json_response(resp2, 422)
+      assert body["error"]["code"] == "validation_failed"
+    end
+
     test "returns 422 for body too long", %{conn: conn} do
       owner = user_fixture()
       raw = key_fixture(owner)
