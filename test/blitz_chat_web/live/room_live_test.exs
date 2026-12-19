@@ -53,4 +53,41 @@ defmodule BlitzChatWeb.RoomLiveTest do
     assert Process.alive?(pid)
     assert has_element?(view, "#messages")
   end
+
+  test "author can edit and delete a room message", %{conn: conn} do
+    user = user_fixture()
+
+    {:ok, room} =
+      Chat.create_room(%{name: "Editable #{System.unique_integer([:positive])}"}, user.id)
+
+    {:ok, message} = Chat.create_message(%{body: "original text"}, room.id, user.id)
+
+    {:ok, view, _html} = live(logged_in(conn, user), "/rooms/#{room.slug}")
+
+    view
+    |> element("button[phx-click='edit_message'][phx-value-id='#{message.id}']")
+    |> render_click()
+
+    view |> form("#edit-form-#{message.id}", %{"body" => "edited text"}) |> render_submit()
+    assert Chat.get_message(message.id).body == "edited text"
+
+    view
+    |> element("button[phx-click='delete_message'][phx-value-id='#{message.id}']")
+    |> render_click()
+
+    assert Chat.get_message(message.id) == nil
+  end
+
+  test "creator can archive a room", %{conn: conn} do
+    user = user_fixture()
+
+    {:ok, room} =
+      Chat.create_room(%{name: "Archive #{System.unique_integer([:positive])}"}, user.id)
+
+    {:ok, view, _html} = live(logged_in(conn, user), "/rooms/#{room.slug}")
+    view |> element("button[phx-click='archive_room']") |> render_click()
+
+    assert_redirect(view, "/")
+    assert Chat.get_room!(room.id).is_archived
+  end
 end

@@ -103,3 +103,14 @@
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
 /* This file is for your main application CSS */
+
+/* LiveView loading states */
+.phx-submit-loading button[type="submit"],
+.phx-click-loading {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.phx-submit-loading button[type="submit"] {
+  pointer-events: none;
+}

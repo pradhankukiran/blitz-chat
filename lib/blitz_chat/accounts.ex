@@ -28,12 +28,25 @@ defmodule BlitzChat.Accounts do
     end
   end
 
+  @guest_adjectives ~w(
+    amber brave bright calm clever cosmic curious daring eager friendly gentle golden
+    happy jolly keen lively lucky mellow merry noble quick quiet rapid silver sunny swift
+    tidy vivid warm wild wise
+  )
+  @guest_animals ~w(
+    badger bear beaver bison cardinal cheetah dolphin eagle falcon ferret finch fox
+    gecko heron koala lemur lynx magpie marten otter owl panda parrot penguin
+    quail rabbit raven robin seal sparrow tiger toucan whale wolf wren
+  )
+
   defp create_guest_user(attempts_left) do
-    suffix = :crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower)
+    adjective = Enum.random(@guest_adjectives)
+    animal = Enum.random(@guest_animals)
+    suffix = :crypto.strong_rand_bytes(2) |> Base.encode16(case: :lower)
 
     attrs = %{
-      username: "guest_#{suffix}",
-      display_name: "Guest #{String.slice(suffix, 0, 4)}",
+      username: "#{adjective}_#{animal}_#{suffix}",
+      display_name: "#{String.capitalize(adjective)} #{String.capitalize(animal)}",
       password: :crypto.strong_rand_bytes(24) |> Base.url_encode64(padding: false)
     }
 
@@ -96,6 +109,12 @@ defmodule BlitzChat.Accounts do
   def promote_admin(%User{} = user) do
     user
     |> User.admin_changeset(%{admin: true})
+    |> Repo.update()
+  end
+
+  def update_display_name(%User{} = user, display_name) do
+    user
+    |> User.changeset(%{display_name: display_name})
     |> Repo.update()
   end
 

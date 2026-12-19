@@ -2,7 +2,7 @@ defmodule BlitzChatWeb.RoomLive do
   use BlitzChatWeb, :live_view
 
   alias BlitzChat.Chat
-  alias BlitzChat.Chat.{Room, RoomSupervisor}
+  alias BlitzChat.Chat.{Message, Room, RoomSupervisor}
   alias BlitzChatWeb.Presence
 
   @impl true
@@ -49,7 +49,7 @@ defmodule BlitzChatWeb.RoomLive do
   end
 
   defp mount_room(socket, room, user) do
-    topic = "room:#{room.id}"
+    topic = room_topic(room.id)
     presence_topic = presence_topic(room.id)
 
     if connected?(socket) do
@@ -84,6 +84,7 @@ defmodule BlitzChatWeb.RoomLive do
      |> assign(:typing_timer, nil)
      |> assign(:oldest_message_at, oldest)
      |> assign(:has_more, length(messages) == 50)
+     |> assign(:editing_message_id, nil)
      |> stream(:messages, messages), temporary_assigns: []}
   end
 
@@ -187,16 +188,155 @@ defmodule BlitzChatWeb.RoomLive do
   end
 
   @impl true
-  def handle_info({:new_message, %BlitzChat.Chat.Message{} = message}, socket) do
-    {:noreply, stream_insert(socket, :messages, message, limit: -200)}
+  def handle_event("edit_message", %{"id" => id}, socket) when is_binary(id) do
+    with %Message{} = message <- Chat.get_message(id),
+         true <- message.room_id == socket.assigns.room.id,
+         true <- can_manage_message?(socket.assigns.current_user, socket.assigns.room, message) do
+      {:noreply,
+       socket
+       |> assign(:editing_message_id, message.id)
+       |> stream_insert(:messages, message)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "You can only edit your own messages")}
+    end
+  end
+
+  def handle_event("edit_message", _params, socket), do: {:noreply, socket}
+
+  def handle_event("cancel_edit", _params, socket) do
+    {:noreply, assign(socket, :editing_message_id, nil)}
   end
 
   @impl true
+  def handle_event("save_edit", %{"message_id" => id, "body" => body}, socket)
+      when is_binary(id) and is_binary(body) do
+    body = String.trim(body)
+    user = socket.assigns.current_user
+    room = socket.assigns.room
+
+    cond do
+      body == "" ->
+        {:noreply, put_flash(socket, :error, "Message cannot be empty")}
+
+      true ->
+        with %Message{} = message <- Chat.get_message(id),
+             true <- message.room_id == room.id,
+             true <- can_manage_message?(user, room, message),
+             {:ok, updated} <-
+               Chat.update_message(id, user.id, %{body: body}, admin: room_admin?(user, room)) do
+          Phoenix.PubSub.broadcast(
+            BlitzChat.PubSub,
+            room_topic(room.id),
+            {:message_updated, updated}
+          )
+
+          {:noreply, assign(socket, :editing_message_id, nil)}
+        else
+          {:error, %Ecto.Changeset{}} ->
+            {:noreply, put_flash(socket, :error, "Message is too long")}
+
+          _ ->
+            {:noreply, put_flash(socket, :error, "Could not update message")}
+        end
+    end
+  end
+
+  def handle_event("save_edit", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("delete_message", %{"id" => id}, socket) when is_binary(id) do
+    user = socket.assigns.current_user
+    room = socket.assigns.room
+
+    with %Message{} = message <- Chat.get_message(id),
+         true <- message.room_id == room.id,
+         true <- can_manage_message?(user, room, message),
+         {:ok, deleted} <- Chat.delete_message(id, user.id, admin: room_admin?(user, room)) do
+      Phoenix.PubSub.broadcast(
+        BlitzChat.PubSub,
+        room_topic(room.id),
+        {:message_deleted, deleted.id}
+      )
+
+      {:noreply, socket}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "Could not delete message")}
+    end
+  end
+
+  def handle_event("delete_message", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("archive_room", _params, socket) do
+    room = socket.assigns.room
+
+    if can_manage_room?(socket.assigns.current_user, room) do
+      case Chat.archive_room(room) do
+        {:ok, _room} ->
+          RoomSupervisor.stop_room(room.id)
+          Phoenix.PubSub.broadcast(BlitzChat.PubSub, "lobby", {:room_removed, room.id})
+
+          {:noreply,
+           socket
+           |> put_flash(:info, "Room archived")
+           |> push_navigate(to: ~p"/")}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not archive room")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Not allowed")}
+    end
+  end
+
+  @impl true
+  def handle_event("delete_room", _params, socket) do
+    room = socket.assigns.room
+
+    if can_manage_room?(socket.assigns.current_user, room) do
+      case Chat.delete_room(room) do
+        {:ok, _room} ->
+          RoomSupervisor.stop_room(room.id)
+          Phoenix.PubSub.broadcast(BlitzChat.PubSub, "lobby", {:room_removed, room.id})
+
+          {:noreply,
+           socket
+           |> put_flash(:info, "Room deleted")
+           |> push_navigate(to: ~p"/")}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not delete room")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Not allowed")}
+    end
+  end
+
+  @impl true
+  def handle_info({:new_message, %Message{} = message}, socket) do
+    {:noreply, stream_insert(socket, :messages, message, limit: -200)}
+  end
+
+  def handle_info({:message_updated, %Message{} = message}, socket) do
+    {:noreply, stream_insert(socket, :messages, message)}
+  end
+
+  def handle_info({:message_deleted, message_id}, socket) do
+    editing_id =
+      if socket.assigns.editing_message_id == message_id,
+        do: nil,
+        else: socket.assigns.editing_message_id
+
+    {:noreply,
+     socket
+     |> assign(:editing_message_id, editing_id)
+     |> stream_delete(:messages, %Message{id: message_id})}
+  end
+
   def handle_info(:clear_typing, socket) do
     {:noreply, stop_typing(socket)}
   end
 
-  @impl true
   def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket) do
     presences = Presence.list(presence_topic(socket.assigns.room.id))
 
@@ -228,6 +368,7 @@ defmodule BlitzChatWeb.RoomLive do
     |> assign(:typing_timer, nil)
   end
 
+  defp room_topic(room_id), do: "room:#{room_id}"
   defp presence_topic(room_id), do: "room_presence:#{room_id}"
 
   defp presence_list(presences) do
@@ -236,104 +377,237 @@ defmodule BlitzChatWeb.RoomLive do
     |> Enum.sort_by(& &1.display_name)
   end
 
+  def can_manage_room?(user, room) do
+    user.admin or room.created_by == user.id
+  end
+
+  def can_manage_message?(user, room, message) do
+    user.id == message.user_id or can_manage_room?(user, room)
+  end
+
+  defp room_admin?(user, room), do: can_manage_room?(user, room)
+
+  defp format_time(datetime), do: Calendar.strftime(datetime, "%H:%M")
+
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex h-screen bg-white" x-data="{ sidebarOpen: false }">
+    <div class="flex h-screen bg-gray-50" x-data="{ sidebarOpen: false }">
       <Layouts.flash_group flash={@flash} />
 
       <%!-- Sidebar --%>
       <div
-        class="w-64 border-r border-gray-200 flex-col bg-white"
+        class="w-72 border-r border-gray-200 bg-white flex-col"
         x-bind:class="sidebarOpen ? 'flex fixed inset-y-0 left-0 z-40 shadow-xl md:static md:shadow-none' : 'hidden md:flex'"
       >
-        <div class="p-4 border-b border-gray-200">
+        <div class="border-b border-gray-200 p-4">
           <div class="flex items-center justify-between gap-2">
             <.link navigate={~p"/"} class="text-sm text-gray-500 hover:text-gray-700">
               &larr; Back to Lobby
             </.link>
             <button
               type="button"
-              class="md:hidden text-gray-400 hover:text-gray-600"
+              class="text-gray-400 hover:text-gray-600 md:hidden"
               x-on:click="sidebarOpen = false"
               aria-label="Close sidebar"
             >
               &times;
             </button>
           </div>
-          <h2 class="text-lg font-bold text-gray-900 mt-2">{@room.name}</h2>
-          <p class="text-xs text-gray-500 mt-1">{@room.description}</p>
+          <h2 class="mt-3 text-lg font-bold text-gray-900">{@room.name}</h2>
+          <p class="mt-1 text-xs text-gray-500">
+            {@room.description || "No description yet"}
+          </p>
         </div>
 
         <div class="flex-1 overflow-y-auto p-4">
-          <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">
+          <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
             Online ({map_size(@presences)})
           </h3>
-          <ul class="space-y-2">
+          <p :if={map_size(@presences) == 0} class="text-xs text-gray-400">
+            No one else is here yet.
+          </p>
+          <ul class="space-y-3">
             <li :for={user <- presence_list(@presences)} class="flex items-center gap-2 text-sm">
-              <span class="w-2 h-2 bg-green-500 rounded-full flex-shrink-0"></span>
-              <span class="text-gray-700 truncate">{user.display_name}</span>
-              <span :if={user.typing} class="text-xs text-gray-400 italic ml-auto">typing...</span>
+              <.avatar user={user} size="size-7 text-[10px]" />
+              <span class="truncate text-gray-700">{user.display_name}</span>
+              <span :if={user.typing} class="ml-auto text-xs italic text-gray-400">
+                typing...
+              </span>
             </li>
           </ul>
         </div>
 
-        <div class="p-4 border-t border-gray-200">
-          <p class="text-sm text-gray-700 font-medium">{@current_user.display_name}</p>
-          <p class="text-xs text-gray-400">@{@current_user.username}</p>
+        <div class="border-t border-gray-200 p-4">
+          <div class="flex items-center gap-2">
+            <.avatar user={@current_user} size="size-8 text-[10px]" />
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium text-gray-700">
+                {@current_user.display_name}
+              </p>
+              <p class="truncate text-xs text-gray-400">@{@current_user.username}</p>
+            </div>
+          </div>
+        </div>
+
+        <div
+          :if={can_manage_room?(@current_user, @room)}
+          class="border-t border-gray-200 p-4 space-y-2"
+        >
+          <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Manage room
+          </p>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs"
+              phx-click="archive_room"
+              data-confirm="Archive this room?"
+            >
+              Archive
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs text-red-600"
+              phx-click="delete_room"
+              data-confirm="Delete this room permanently?"
+            >
+              Delete
+            </button>
+          </div>
         </div>
       </div>
 
       <%!-- Main chat area --%>
-      <div class="flex-1 flex flex-col min-w-0">
+      <div class="flex min-w-0 flex-1 flex-col">
         <button
           type="button"
-          class="md:hidden border-b border-gray-200 px-4 py-2 text-left text-sm text-gray-600 hover:bg-gray-50"
+          class="border-b border-gray-200 bg-white px-4 py-2 text-left text-sm text-gray-600 hover:bg-gray-50 md:hidden"
           x-on:click="sidebarOpen = !sidebarOpen"
           x-bind:aria-expanded="sidebarOpen"
         >
           <span x-text="sidebarOpen ? 'Hide details' : 'Rooms and people'"></span>
         </button>
 
-        <div :if={@has_more} class="border-b border-gray-200 px-4 py-2 text-center">
+        <div :if={@has_more} class="border-b border-gray-200 bg-white px-4 py-2 text-center">
           <button
             id="load-more-messages"
             type="button"
             phx-click="load_more"
             class="btn btn-ghost btn-xs"
+            phx-disable-with="Loading..."
           >
             Load older messages
           </button>
         </div>
 
         <%!-- Messages --%>
-        <div
-          class="flex-1 overflow-y-auto p-4 space-y-3"
-          id="messages"
-          phx-update="stream"
-          phx-hook="ScrollBottom"
-        >
-          <div :for={{dom_id, message} <- @streams.messages} id={dom_id} class="flex gap-3">
-            <div class="flex-shrink-0 w-8 h-8 bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600">
-              {String.first(message.user.display_name)}
+        <div class="relative min-h-0 flex-1">
+          <div
+            class="h-full space-y-4 overflow-y-auto p-4"
+            id="messages"
+            phx-update="stream"
+            phx-hook="ScrollBottom"
+          >
+            <div
+              id="empty-chat"
+              class="hidden only:block py-16 text-center text-sm text-gray-400"
+            >
+              No messages yet. Say hello!
             </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-baseline gap-2">
-                <span class="text-sm font-semibold text-gray-900">{message.user.display_name}</span>
-                <span class="text-xs text-gray-400">{format_time(message.inserted_at)}</span>
+
+            <div :for={{dom_id, message} <- @streams.messages} id={dom_id} class="flex gap-3">
+              <.avatar user={message.user} size="size-9 text-xs" />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-baseline gap-2">
+                  <span class="text-sm font-semibold text-gray-900">
+                    {message.user.display_name}
+                  </span>
+                  <span class="text-xs text-gray-400">{format_time(message.inserted_at)}</span>
+                  <span :if={message.edited_at} class="text-[11px] italic text-gray-400">
+                    edited
+                  </span>
+                </div>
+
+                <%= if @editing_message_id == message.id do %>
+                  <form
+                    phx-submit="save_edit"
+                    id={"edit-form-#{message.id}"}
+                    class="mt-2 space-y-2"
+                  >
+                    <input type="hidden" name="message_id" value={message.id} />
+                    <textarea
+                      name="body"
+                      rows="2"
+                      maxlength="5000"
+                      required
+                      class="textarea textarea-bordered w-full text-sm"
+                    >{message.body}</textarea>
+                    <div class="flex gap-2">
+                      <button
+                        type="submit"
+                        class="btn btn-neutral btn-xs"
+                        phx-disable-with="Saving..."
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-xs"
+                        phx-click="cancel_edit"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                <% else %>
+                  <p class="mt-0.5 break-words text-sm text-gray-700">{message.body}</p>
+                  <div
+                    :if={can_manage_message?(@current_user, @room, message)}
+                    class="mt-1 flex gap-2 text-[11px] text-gray-400"
+                  >
+                    <button
+                      type="button"
+                      class="hover:text-gray-700 hover:underline"
+                      phx-click="edit_message"
+                      phx-value-id={message.id}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="hover:text-red-600 hover:underline"
+                      phx-click="delete_message"
+                      phx-value-id={message.id}
+                      data-confirm="Delete this message?"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                <% end %>
               </div>
-              <p class="text-sm text-gray-700 break-words">{message.body}</p>
             </div>
           </div>
+
+          <button
+            id="new-messages-indicator"
+            type="button"
+            class="btn btn-neutral btn-xs absolute bottom-4 left-1/2 hidden -translate-x-1/2 shadow-lg"
+          >
+            New messages ↓
+          </button>
         </div>
 
         <%!-- Typing indicator --%>
-        <div :if={@typing_users != []} class="px-4 py-1 text-xs text-gray-400 italic">
+        <div
+          :if={@typing_users != []}
+          class="border-t border-gray-100 bg-white px-4 py-1.5 text-xs italic text-gray-400"
+        >
           {Enum.join(@typing_users, ", ")} {if length(@typing_users) == 1, do: "is", else: "are"} typing...
         </div>
 
         <%!-- Input --%>
-        <div class="border-t border-gray-200 p-4">
+        <div class="border-t border-gray-200 bg-white p-4">
           <form
             phx-submit="send_message"
             phx-change="typing"
@@ -345,18 +619,21 @@ defmodule BlitzChatWeb.RoomLive do
               name="body"
               placeholder="Type a message..."
               autocomplete="off"
-              class="input input-bordered flex-1 rounded-none"
+              maxlength="5000"
+              class="input input-bordered flex-1"
               autofocus
             />
-            <button type="submit" class="btn btn-neutral rounded-none">Send</button>
+            <button
+              type="submit"
+              class="btn btn-neutral"
+              phx-disable-with="Sending..."
+            >
+              Send
+            </button>
           </form>
         </div>
       </div>
     </div>
     """
-  end
-
-  defp format_time(datetime) do
-    Calendar.strftime(datetime, "%H:%M")
   end
 end

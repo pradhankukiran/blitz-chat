@@ -86,6 +86,7 @@ defmodule BlitzChatWeb do
       import Phoenix.HTML
       # Core UI components
       import BlitzChatWeb.CoreComponents
+      import BlitzChatWeb.UserAvatar
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

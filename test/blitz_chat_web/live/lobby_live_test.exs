@@ -21,10 +21,11 @@ defmodule BlitzChatWeb.LobbyLiveTest do
     conn = Plug.Test.init_test_session(conn, current_user_id: user.id)
     {:ok, view, html} = live(conn, "/")
 
+    assert has_element?(view, "#empty-lobby")
     refute html =~ "onclick="
     refute has_element?(view, "#create_room_modal.modal-open")
 
-    view |> element("button[phx-click='open_create_room_modal']") |> render_click()
+    view |> element("#new-room-button") |> render_click()
     assert has_element?(view, "#create_room_modal.modal-open")
 
     view |> element(".modal-box button[phx-click='close_create_room_modal']") |> render_click()
