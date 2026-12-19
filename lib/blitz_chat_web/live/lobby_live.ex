@@ -5,20 +5,28 @@ defmodule BlitzChatWeb.LobbyLive do
 
   @impl true
   def mount(_params, _session, socket) do
+    rooms = Chat.list_rooms()
+
     if connected?(socket) do
       Phoenix.PubSub.subscribe(BlitzChat.PubSub, "lobby")
+      Enum.each(rooms, &subscribe_presence/1)
     end
-
-    rooms = Chat.list_rooms()
 
     {:ok,
      socket
      |> assign(:page_title, "Lobby")
+     |> assign(:presence_version, 0)
      |> stream(:rooms, rooms)}
   end
 
   @impl true
-  def handle_event("create_room", %{"name" => name, "description" => description}, socket) do
+  def handle_event("create_room", %{"name" => name} = params, socket) when is_binary(name) do
+    description =
+      case Map.get(params, "description") do
+        value when is_binary(value) -> value
+        _ -> ""
+      end
+
     case BlitzChatWeb.Plugs.RateLimit.check(
            "lv_create_room",
            socket.assigns.current_user.id,
@@ -43,20 +51,26 @@ defmodule BlitzChatWeb.LobbyLive do
     end
   end
 
+  def handle_event("create_room", _params, socket), do: {:noreply, socket}
+
   @impl true
   def handle_info({:room_created, room}, socket) do
+    subscribe_presence(room)
     {:noreply, stream_insert(socket, :rooms, room)}
   end
 
-  defp active_member_count(room_id) do
-    case Registry.lookup(BlitzChat.RoomRegistry, room_id) do
-      [{_pid, _}] ->
-        topic = "room:#{room_id}"
-        BlitzChatWeb.Presence.list(topic) |> map_size()
+  def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket) do
+    {:noreply, assign(socket, :presence_version, socket.assigns.presence_version + 1)}
+  end
 
-      [] ->
-        0
-    end
+  defp subscribe_presence(room) do
+    Phoenix.PubSub.subscribe(BlitzChat.PubSub, presence_topic(room.id))
+  end
+
+  defp presence_topic(room_id), do: "room_presence:#{room_id}"
+
+  defp active_member_count(room_id) do
+    BlitzChatWeb.Presence.list(presence_topic(room_id)) |> map_size()
   end
 
   @impl true
@@ -70,13 +84,30 @@ defmodule BlitzChatWeb.LobbyLive do
             <p class="text-sm text-gray-500">Welcome, {@current_user.display_name}</p>
           </div>
           <div class="flex items-center gap-3">
-            <a href={~p"/admin"} class="btn btn-ghost btn-sm rounded-none text-gray-500">Admin</a>
+            <a
+              :if={@current_user.admin}
+              href={~p"/admin"}
+              class="btn btn-ghost btn-sm rounded-none text-gray-500"
+            >
+              Admin
+            </a>
             <button
               class="btn btn-neutral btn-sm rounded-none"
               onclick="create_room_modal.showModal()"
             >
               New Room
             </button>
+            <form action={~p"/logout"} method="post">
+              <input type="hidden" name="_method" value="delete" />
+              <input
+                type="hidden"
+                name="_csrf_token"
+                value={Plug.CSRFProtection.get_csrf_token()}
+              />
+              <button type="submit" class="btn btn-ghost btn-sm rounded-none text-gray-500">
+                Log out
+              </button>
+            </form>
           </div>
         </div>
 
@@ -84,6 +115,7 @@ defmodule BlitzChatWeb.LobbyLive do
           class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
           id="rooms"
           phx-update="stream"
+          data-presence-version={@presence_version}
         >
           <div :for={{dom_id, room} <- @streams.rooms} id={dom_id}>
             <.link
@@ -103,7 +135,7 @@ defmodule BlitzChatWeb.LobbyLive do
         <dialog id="create_room_modal" class="modal">
           <div class="modal-box rounded-none border border-gray-200">
             <h3 class="text-lg font-bold text-gray-900">Create Room</h3>
-            <form phx-submit="create_room" class="space-y-4 mt-4">
+            <form phx-submit="create_room" id="create-room-form" class="space-y-4 mt-4">
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Room Name</label>
                 <input

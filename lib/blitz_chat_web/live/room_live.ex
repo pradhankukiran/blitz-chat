@@ -49,22 +49,24 @@ defmodule BlitzChatWeb.RoomLive do
   end
 
   defp mount_room(socket, room, user) do
+    topic = "room:#{room.id}"
+    presence_topic = presence_topic(room.id)
+
     if connected?(socket) do
       RoomSupervisor.ensure_room_started(room.id)
-      Phoenix.PubSub.subscribe(BlitzChat.PubSub, "room:#{room.id}")
+      Phoenix.PubSub.subscribe(BlitzChat.PubSub, topic)
+      Phoenix.PubSub.subscribe(BlitzChat.PubSub, presence_topic)
 
-      Presence.track(self(), "room:#{room.id}", user.id, %{
+      Presence.track(self(), presence_topic, user.id, %{
         username: user.username,
         display_name: user.display_name,
         typing: false,
         joined_at: System.system_time(:second)
       })
-
-      Phoenix.PubSub.subscribe(BlitzChat.PubSub, "room_presence:#{room.id}")
     end
 
     messages = Chat.list_messages(room.id, limit: 50)
-    presences = if connected?(socket), do: Presence.list("room:#{room.id}"), else: %{}
+    presences = if connected?(socket), do: Presence.list(presence_topic), else: %{}
 
     oldest =
       case messages do
@@ -78,12 +80,15 @@ defmodule BlitzChatWeb.RoomLive do
      |> assign(:room, room)
      |> assign(:presences, presences)
      |> assign(:typing_users, [])
+     |> assign(:is_typing, false)
+     |> assign(:typing_timer, nil)
      |> assign(:oldest_message_at, oldest)
+     |> assign(:has_more, length(messages) == 50)
      |> stream(:messages, messages), temporary_assigns: []}
   end
 
   @impl true
-  def handle_event("send_message", %{"body" => body}, socket) do
+  def handle_event("send_message", %{"body" => body}, socket) when is_binary(body) do
     body = String.trim(body)
 
     cond do
@@ -108,8 +113,7 @@ defmodule BlitzChatWeb.RoomLive do
                body
              ) do
           {:ok, _message} ->
-            update_typing(socket, false)
-            {:noreply, socket}
+            {:noreply, stop_typing(socket)}
 
           {:error, :body_too_long} ->
             {:noreply, put_flash(socket, :error, "Message too long (max 5000 chars)")}
@@ -129,12 +133,34 @@ defmodule BlitzChatWeb.RoomLive do
     end
   end
 
+  def handle_event("send_message", _params, socket), do: {:noreply, socket}
+
   @impl true
   def handle_event("typing", _params, socket) do
-    update_typing(socket, true)
-    if socket.assigns[:typing_timer], do: Process.cancel_timer(socket.assigns[:typing_timer])
-    timer = Process.send_after(self(), :clear_typing, 2000)
-    {:noreply, assign(socket, :typing_timer, timer)}
+    case BlitzChatWeb.Plugs.RateLimit.check(
+           "lv_typing",
+           socket.assigns.current_user.id,
+           60,
+           10_000
+         ) do
+      {:allow, _} ->
+        if timer = socket.assigns[:typing_timer], do: Process.cancel_timer(timer)
+        timer = Process.send_after(self(), :clear_typing, 2000)
+        socket = assign(socket, :typing_timer, timer)
+
+        socket =
+          if socket.assigns.is_typing do
+            socket
+          else
+            update_typing(socket, true)
+            assign(socket, :is_typing, true)
+          end
+
+        {:noreply, socket}
+
+      {:deny, _} ->
+        {:noreply, socket}
+    end
   end
 
   @impl true
@@ -146,16 +172,17 @@ defmodule BlitzChatWeb.RoomLive do
       before_ts ->
         older = Chat.list_messages(socket.assigns.room.id, limit: 50, before: before_ts)
 
-        new_oldest =
-          case older do
-            [%{inserted_at: at} | _] -> at
-            _ -> before_ts
-          end
+        case older do
+          [] ->
+            {:noreply, assign(socket, :has_more, false)}
 
-        {:noreply,
-         socket
-         |> assign(:oldest_message_at, new_oldest)
-         |> stream(:messages, older, at: 0)}
+          [oldest | _] ->
+            {:noreply,
+             socket
+             |> assign(:oldest_message_at, oldest.inserted_at)
+             |> assign(:has_more, length(older) == 50)
+             |> stream(:messages, older, at: 0)}
+        end
     end
   end
 
@@ -166,13 +193,12 @@ defmodule BlitzChatWeb.RoomLive do
 
   @impl true
   def handle_info(:clear_typing, socket) do
-    update_typing(socket, false)
-    {:noreply, socket}
+    {:noreply, stop_typing(socket)}
   end
 
   @impl true
   def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket) do
-    presences = Presence.list("room:#{socket.assigns.room.id}")
+    presences = Presence.list(presence_topic(socket.assigns.room.id))
 
     typing_users =
       presences
@@ -188,10 +214,21 @@ defmodule BlitzChatWeb.RoomLive do
   defp update_typing(socket, typing) do
     user = socket.assigns.current_user
 
-    Presence.update(self(), "room:#{socket.assigns.room.id}", user.id, fn meta ->
+    Presence.update(self(), presence_topic(socket.assigns.room.id), user.id, fn meta ->
       Map.put(meta, :typing, typing)
     end)
   end
+
+  defp stop_typing(socket) do
+    if timer = socket.assigns[:typing_timer], do: Process.cancel_timer(timer)
+    if socket.assigns[:is_typing], do: update_typing(socket, false)
+
+    socket
+    |> assign(:is_typing, false)
+    |> assign(:typing_timer, nil)
+  end
+
+  defp presence_topic(room_id), do: "room_presence:#{room_id}"
 
   defp presence_list(presences) do
     presences
@@ -203,6 +240,8 @@ defmodule BlitzChatWeb.RoomLive do
   def render(assigns) do
     ~H"""
     <div class="flex h-screen bg-white">
+      <Layouts.flash_group flash={@flash} />
+
       <%!-- Sidebar --%>
       <div class="w-64 border-r border-gray-200 flex flex-col">
         <div class="p-4 border-b border-gray-200">
@@ -229,11 +268,33 @@ defmodule BlitzChatWeb.RoomLive do
         <div class="p-4 border-t border-gray-200">
           <p class="text-sm text-gray-700 font-medium">{@current_user.display_name}</p>
           <p class="text-xs text-gray-400">@{@current_user.username}</p>
+          <form action={~p"/logout"} method="post" class="mt-3">
+            <input type="hidden" name="_method" value="delete" />
+            <input
+              type="hidden"
+              name="_csrf_token"
+              value={Plug.CSRFProtection.get_csrf_token()}
+            />
+            <button type="submit" class="text-xs text-gray-500 hover:text-gray-700 underline">
+              Log out
+            </button>
+          </form>
         </div>
       </div>
 
       <%!-- Main chat area --%>
-      <div class="flex-1 flex flex-col">
+      <div class="flex-1 flex flex-col min-w-0">
+        <div :if={@has_more} class="border-b border-gray-200 px-4 py-2 text-center">
+          <button
+            id="load-more-messages"
+            type="button"
+            phx-click="load_more"
+            class="btn btn-ghost btn-xs"
+          >
+            Load older messages
+          </button>
+        </div>
+
         <%!-- Messages --%>
         <div
           class="flex-1 overflow-y-auto p-4 space-y-3"
@@ -262,7 +323,12 @@ defmodule BlitzChatWeb.RoomLive do
 
         <%!-- Input --%>
         <div class="border-t border-gray-200 p-4">
-          <form phx-submit="send_message" phx-change="typing" class="flex gap-2">
+          <form
+            phx-submit="send_message"
+            phx-change="typing"
+            id="send-message-form"
+            class="flex gap-2"
+          >
             <input
               type="text"
               name="body"
