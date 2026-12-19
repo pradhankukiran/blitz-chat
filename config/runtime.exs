@@ -24,8 +24,9 @@ config :blitz_chat, BlitzChatWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
 if config_env() == :prod do
-  config :blitz_chat, :trust_proxy_headers,
-    System.get_env("TRUST_PROXY_HEADERS", "true") in ~w(true 1)
+  config :blitz_chat,
+         :trust_proxy_headers,
+         System.get_env("TRUST_PROXY_HEADERS", "true") in ~w(true 1)
 
   if dsn = System.get_env("SENTRY_DSN") do
     config :sentry,
