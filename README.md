@@ -4,19 +4,26 @@
 
 ### Real-time chat, powered by the BEAM.
 
-Phoenix 1.8 · LiveView · Per-room GenServers · REST API · Production-ready
+Phoenix 1.8 · LiveView 1.2 · PetalComponents · Tailwind CSS v4 · Per-room GenServers · REST API
 
 <br>
 
 [![Elixir](https://img.shields.io/badge/Elixir-1.20-4B275F?logo=elixir&logoColor=white)](https://elixir-lang.org/)
 [![Phoenix](https://img.shields.io/badge/Phoenix-1.8-FD4F00?logo=phoenixframework&logoColor=white)](https://phoenixframework.org/)
-[![LiveView](https://img.shields.io/badge/LiveView-1.1-FF6B6B)](https://hexdocs.pm/phoenix_live_view/)
+[![LiveView](https://img.shields.io/badge/LiveView-1.2-FF6B6B)](https://hexdocs.pm/phoenix_live_view/)
+[![PetalComponents](https://img.shields.io/badge/PetalComponents-4.19-0EA5E9)](https://petal.build/components)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Alpine.js](https://img.shields.io/badge/Alpine.js-3.17_CSP-8BC0D0?logo=alpine.js&logoColor=white)](https://alpinejs.dev/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)](https://prometheus.io/)
 [![Sentry](https://img.shields.io/badge/Sentry-integrated-362D59?logo=sentry&logoColor=white)](https://sentry.io/)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](https://www.openapis.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+<br>
+
+<img src=".github/screenshot.png" alt="BlitzChat lobby built with PetalComponents" width="900"/>
 
 </div>
 
@@ -25,16 +32,18 @@ Phoenix 1.8 · LiveView · Per-room GenServers · REST API · Production-ready
 ## ✨ Features
 
 - **⚡ Instant delivery** — LiveView + PubSub push messages in under 100ms
-- **👥 Live presence & typing** — Who's online, who's typing, updated in real time
+- **👤 Guest-first access** — Enter the lobby directly with a friendly generated identity; edit your display name anytime
+- **🎨 Polished PetalComponents UI** — Responsive lobby and rooms, toasts, modals, avatars, empty states, and loading states
+- **💬 Rich rooms** — Presence, typing indicators, message history, edit/delete, room archive/delete, and new-message indicator
 - **🧠 Per-room OTP** — Each chat room is an isolated, supervised GenServer. Crash-safe, idle-shutdown after 5m
-- **🔑 Password auth** — bcrypt-hashed passwords, register + login, session renewal
 - **🚪 Room membership** — open-join with membership checks, max_members, archived-room lockout
+- **🔑 API key management** — Create and revoke scoped API keys from `/settings/api-keys`
 - **🔐 REST API** — OpenAPI 3.0 spec, Swagger UI (dev), Bearer-token auth, scope-enforced endpoints
 - **🛡 Rate limiting** — Per-user, per-API-key, per-IP buckets (Hammer + ETS)
 - **📊 Full observability** — Token-protected Prometheus `/metrics`, Sentry, structured JSON logs, admin LiveDashboard
 - **🐳 Deploy anywhere** — Multi-stage Dockerfile + prod `docker-compose` with Caddy (auto-TLS)
 - **🚑 Health probes** — `/health` (liveness) and `/ready` (DB + supervisor) for Kubernetes or compose
-- **🧪 Tested** — Contexts, GenServers, plugs, REST, sessions, and LiveView authorization
+- **🧪 Tested** — Contexts, GenServers, plugs, REST, LiveView UI, and auth/admin flows
 
 ## 🧭 Architecture
 
@@ -58,6 +67,14 @@ Phoenix 1.8 · LiveView · Per-room GenServers · REST API · Production-ready
 ```
 
 Each room spawns a named `GenServer` on first use, **persists every message synchronously** (no in-memory buffer, no data loss on crash), broadcasts via `Phoenix.PubSub`, and idle-shuts-down after 5 minutes of silence. Rooms are open-join: the first visit creates a membership; `max_members` and archived rooms are enforced.
+
+## 🎨 UI stack
+
+- **PetalComponents 4.19** — HEEx component library for LiveView (cards, modals, fields, tables, badges, alerts, toasts, empty states)
+- **Tailwind CSS v4** — Styling with `@tailwindcss/forms` and Heroicons
+- **Alpine.js CSP build** — Small client-side interactions without `unsafe-eval` (responsive room sidebar)
+- **Phoenix LiveView 1.2** — Streams, presence, form recovery, loading states, and real-time updates
+- **daisyUI removed** — PetalComponents is the single design system
 
 ## 🚀 Quick start
 
@@ -148,25 +165,36 @@ Errors always use the same envelope:
 ```
 lib/
 ├─ blitz_chat/
-│  ├─ accounts/            User schema + password auth context
+│  ├─ accounts/            User schema, friendly guest identities + display names
 │  ├─ api_keys/            API key schema + context (scopes, expiry, usage)
 │  ├─ chat/                Room, Message, Membership schemas
 │  │  ├─ room_server.ex    Per-room GenServer (persist-then-broadcast)
-│  │  └─ room_supervisor   DynamicSupervisor with race-safe start
-│  └─ release.ex           Release migration tasks (bin/migrate)
+│  │  └─ room_supervisor   DynamicSupervisor with race-safe start/restart
+│  ├─ rate_limiter.ex      Hammer ETS rate limiter
+│  ├─ seeds.ex             Idempotent production seeds (rooms + welcome messages)
+│  └─ release.ex           Release migration + seed tasks (bin/migrate, bin/seed)
 └─ blitz_chat_web/
+   ├─ components/          PetalComponents-backed layouts and UI helpers
    ├─ controllers/
    │  ├─ api/              REST (versioned /api/v1, FallbackController)
    │  ├─ health_controller  /health + /ready
+   │  ├─ error_html/        Branded 404 + 500 pages
    │  └─ metrics_controller /metrics (Prometheus)
-   ├─ live/                LobbyLive · RoomLive · AdminDashboardLive
-   ├─ plugs/               ApiKeyAuth · MetricsAuth · RateLimit · SecurityHeaders · SetCurrentUser
+   ├─ live/                LobbyLive · RoomLive · ApiKeysLive · AdminDashboardLive
+   ├─ plugs/               ApiKeyAuth · MetricsAuth · RateLimit · RemoteIp · SecurityHeaders · SetCurrentUser
    └─ router.ex
 
+assets/
+├─ css/app.css             Tailwind v4 + PetalComponents theme/forms
+├─ js/app.js               LiveView + Petal hooks + Alpine CSP
+├─ js/hooks/               ScrollBottom (history + new-message indicator)
+└─ vendor/                 alpine-csp · heroicons · topbar
+
 config/                    config · dev · prod · runtime · test
-priv/repo/migrations/      migrations (schemas, FKs, indexes, passwords, api keys)
-rel/overlays/bin/          server · migrate (mix release)
-test/                      ExUnit suite
+priv/repo/migrations/      migrations (schemas, FKs, indexes, password, API keys, edited_at)
+priv/repo/seeds.exs        Calls BlitzChat.Seeds.run/0
+rel/overlays/bin/          server · migrate · seed
+test/                      ExUnit suite (103 tests)
 
 Dockerfile   docker-compose.prod.yml   Caddyfile   .env.example
 ```
@@ -178,7 +206,7 @@ mix test             # full suite
 mix precommit        # compile --warnings-as-errors + deps.unlock --unused + format + test
 ```
 
-Coverage includes password auth, membership / capacity / archived rules, GenServer concurrency (50-way race test, concurrent sends, idle shutdown), plugs (rate limit, API key auth, metrics token, scope enforcement), REST controllers, and LiveView authorization gates.
+Coverage includes guest identities and display names, message edit/delete, room archive/delete, production seeding, membership/capacity rules, GenServer concurrency and idle restart, plugs (rate limit, proxy IPs, API key auth, metrics token, CSP), REST controllers, API-key management UI, admin sign-in, and LiveView authorization gates.
 
 ### Light load check (single room)
 
@@ -203,17 +231,19 @@ This is a smoke check, not a formal benchmark. Message sends are serialized per 
 
 | Layer          | Hardening                                                             |
 |----------------|-----------------------------------------------------------------------|
-| Browser auth   | bcrypt passwords, register + login, session renewal on sign-in/out    |
+| Browser access | Automatic guest sessions with unique identities; no public login page |
+| Admin access   | `/admin` + `/admin/login` role-gated; bcrypt-hashed admin passwords   |
 | Session cookie | Signed cookie; `Secure` flag in production                            |
-| Headers        | CSP, HSTS, Permissions-Policy, Referrer-Policy on every HTML response |
+| Headers        | Nonce-based CSP, HSTS, Permissions-Policy, Referrer-Policy            |
 | CSRF           | Enforced on all mutating browser routes                               |
 | Transport      | WebSocket-only (longpoll disabled); `check_origin` pinned to PHX_HOST |
 | Rooms          | Membership required to send; open-join; max_members; archived blocked |
+| Messages       | Author/room-admin edit/delete; 5 KB body limit; edited timestamp      |
 | API auth       | Bearer tokens with `:read` / `:write` / `:admin` scopes               |
 | API keys       | SHA-256 hashed, prefix-searchable, expiry + revocation + usage tracking |
-| Rate limits    | Login/register (10/min/IP), API writes (10–60/min/key), LiveView events |
+| Rate limits    | Login/admin/register (10/min/IP), API writes (10–60/min/key), LiveView events |
+| Proxy IPs      | Trusted proxy headers enabled in production behind Caddy              |
 | Mass-assignment| FK fields never cast from user input                                  |
-| Admin access   | `/admin` and LiveDashboard role-gated                                 |
 | Metrics        | `/metrics` requires `METRICS_TOKEN` in production                     |
 | Request size   | Plug.Parsers body cap 1 MB; message body max 5 KB                     |
 | Secrets        | Fail-fast on missing `SECRET_KEY_BASE`, `PHX_HOST`, `DATABASE_URL`, `METRICS_TOKEN` |
@@ -231,7 +261,8 @@ Errors forward to Sentry when `SENTRY_DSN` is set at runtime. Logs are structure
 
 ## 🛣 Roadmap
 
-- [ ] Message edit / delete
+- [x] Message edit / delete
+- [x] PetalComponents UI migration
 - [ ] File and image uploads
 - [ ] Markdown rendering with sanitization
 - [ ] Email / OAuth authentication
