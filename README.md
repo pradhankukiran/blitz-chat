@@ -225,4 +225,4 @@ Sentry captures errors when `SENTRY_DSN` is configured. Production logs use stru
 
 ## License
 
-[MIT](LICENSE) © Kiran Pradhan
+[MIT](LICENSE) © Kiran Kumar Pradhan
