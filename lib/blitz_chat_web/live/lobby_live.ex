@@ -16,7 +16,17 @@ defmodule BlitzChatWeb.LobbyLive do
      socket
      |> assign(:page_title, "Lobby")
      |> assign(:presence_version, 0)
+     |> assign(:create_room_modal_open, false)
      |> stream(:rooms, rooms)}
+  end
+
+  @impl true
+  def handle_event("open_create_room_modal", _params, socket) do
+    {:noreply, assign(socket, :create_room_modal_open, true)}
+  end
+
+  def handle_event("close_create_room_modal", _params, socket) do
+    {:noreply, assign(socket, :create_room_modal_open, false)}
   end
 
   @impl true
@@ -92,8 +102,9 @@ defmodule BlitzChatWeb.LobbyLive do
               Admin
             </a>
             <button
+              type="button"
               class="btn btn-neutral btn-sm rounded-none"
-              onclick="create_room_modal.showModal()"
+              phx-click="open_create_room_modal"
             >
               New Room
             </button>
@@ -121,7 +132,10 @@ defmodule BlitzChatWeb.LobbyLive do
           </div>
         </div>
 
-        <dialog id="create_room_modal" class="modal">
+        <dialog
+          id="create_room_modal"
+          class={["modal", @create_room_modal_open && "modal-open"]}
+        >
           <div class="modal-box rounded-none border border-gray-200">
             <h3 class="text-lg font-bold text-gray-900">Create Room</h3>
             <form phx-submit="create_room" id="create-room-form" class="space-y-4 mt-4">
@@ -149,21 +163,19 @@ defmodule BlitzChatWeb.LobbyLive do
                 <button
                   type="button"
                   class="btn btn-ghost btn-sm rounded-none"
-                  onclick="create_room_modal.close()"
+                  phx-click="close_create_room_modal"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  class="btn btn-neutral btn-sm rounded-none"
-                  onclick="create_room_modal.close()"
-                >
+                <button type="submit" class="btn btn-neutral btn-sm rounded-none">
                   Create
                 </button>
               </div>
             </form>
           </div>
-          <form method="dialog" class="modal-backdrop"><button>close</button></form>
+          <form class="modal-backdrop" phx-submit="close_create_room_modal">
+            <button type="submit">close</button>
+          </form>
         </dialog>
       </div>
     </Layouts.app>
