@@ -21,10 +21,6 @@ Phoenix 1.8 · LiveView 1.2 · PetalComponents · Tailwind CSS v4 · Per-room Ge
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](https://www.openapis.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<br>
-
-<img src=".github/screenshot.png" alt="BlitzChat lobby built with PetalComponents" width="900"/>
-
 </div>
 
 ---
