@@ -36,7 +36,20 @@ defmodule BlitzChatWeb.AdminDashboardLive do
       <div class="space-y-6">
         <div class="flex items-center justify-between">
           <h1 class="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
-          <.link navigate={~p"/"} class="btn btn-ghost btn-sm rounded-none">&larr; Lobby</.link>
+          <div class="flex items-center gap-2">
+            <.link navigate={~p"/"} class="btn btn-ghost btn-sm rounded-none">&larr; Lobby</.link>
+            <form action={~p"/logout"} method="post">
+              <input type="hidden" name="_method" value="delete" />
+              <input
+                type="hidden"
+                name="_csrf_token"
+                value={Plug.CSRFProtection.get_csrf_token()}
+              />
+              <button type="submit" class="btn btn-ghost btn-sm rounded-none text-gray-500">
+                Exit admin
+              </button>
+            </form>
+          </div>
         </div>
 
         <%!-- Stats cards --%>

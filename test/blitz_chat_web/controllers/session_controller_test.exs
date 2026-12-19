@@ -70,4 +70,35 @@ defmodule BlitzChatWeb.SessionControllerTest do
     assert html_response(conn, 200) =~ "password"
     refute Accounts.get_user_by_username("shorty")
   end
+
+  test "admin login page signs in admins only", %{conn: conn} do
+    {:ok, admin} =
+      Accounts.create_user(%{
+        username: "admin#{System.unique_integer([:positive])}",
+        display_name: "Admin",
+        password: "password123"
+      })
+
+    {:ok, admin} = Accounts.promote_admin(admin)
+
+    conn = get(conn, ~p"/admin/login")
+    assert html_response(conn, 200) =~ "Admin sign in"
+
+    conn =
+      post(conn, ~p"/admin/login", %{
+        "username" => admin.username,
+        "password" => "password123"
+      })
+
+    assert redirected_to(conn) == ~p"/admin"
+    assert get_session(conn, :current_user_id) == admin.id
+
+    conn =
+      post(build_conn(), ~p"/admin/login", %{
+        "username" => "loginuser",
+        "password" => "password123"
+      })
+
+    assert html_response(conn, 200) =~ "Invalid admin credentials"
+  end
 end

@@ -3,13 +3,25 @@ defmodule BlitzChatWeb.SessionController do
 
   plug BlitzChatWeb.Plugs.RateLimit,
        [bucket: "login", limit: 10, window_ms: 60_000]
-       when action in [:create, :create_register]
+       when action in [:create, :create_register, :create_admin]
 
   def new(conn, _params) do
     if conn.assigns[:current_user] do
       redirect(conn, to: ~p"/")
     else
-      render(conn, :new)
+      render(conn, :new, action: ~p"/login")
+    end
+  end
+
+  def new_admin(conn, _params) do
+    if match?(%{admin: true}, conn.assigns[:current_user]) do
+      redirect(conn, to: ~p"/admin")
+    else
+      render(conn, :new,
+        action: ~p"/admin/login",
+        subtitle: "Sign in with an admin account",
+        page_title: "Admin sign in"
+      )
     end
   end
 
@@ -24,14 +36,43 @@ defmodule BlitzChatWeb.SessionController do
       :error ->
         conn
         |> put_flash(:error, "Invalid username or password")
-        |> render(:new)
+        |> render(:new, action: ~p"/login")
     end
   end
 
   def create(conn, _params) do
     conn
     |> put_flash(:error, "Username and password are required")
-    |> render(:new)
+    |> render(:new, action: ~p"/login")
+  end
+
+  def create_admin(conn, %{"username" => username, "password" => password}) do
+    case BlitzChat.Accounts.authenticate_user(username, password) do
+      {:ok, %{admin: true} = user} ->
+        conn
+        |> renew_session()
+        |> put_session(:current_user_id, user.id)
+        |> redirect(to: ~p"/admin")
+
+      _ ->
+        conn
+        |> put_flash(:error, "Invalid admin credentials")
+        |> render(:new,
+          action: ~p"/admin/login",
+          subtitle: "Sign in with an admin account",
+          page_title: "Admin sign in"
+        )
+    end
+  end
+
+  def create_admin(conn, _params) do
+    conn
+    |> put_flash(:error, "Username and password are required")
+    |> render(:new,
+      action: ~p"/admin/login",
+      subtitle: "Sign in with an admin account",
+      page_title: "Admin sign in"
+    )
   end
 
   def new_register(conn, _params) do
@@ -66,7 +107,7 @@ defmodule BlitzChatWeb.SessionController do
   def delete(conn, _params) do
     conn
     |> renew_session()
-    |> redirect(to: ~p"/login")
+    |> redirect(to: ~p"/")
   end
 
   defp renew_session(conn) do

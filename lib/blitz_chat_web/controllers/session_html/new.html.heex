@@ -1,13 +1,15 @@
 <div class="min-h-screen flex items-center justify-center bg-white">
   <div class="w-full max-w-sm border border-gray-200 p-8">
     <h1 class="text-2xl font-bold text-gray-900 mb-1">BlitzChat</h1>
-    <p class="text-sm text-gray-500 mb-6">Sign in with your username and password</p>
+    <p class="text-sm text-gray-500 mb-6">
+      {assigns[:subtitle] || "Sign in with your username and password"}
+    </p>
 
     <%= if Phoenix.Flash.get(@flash, :error) do %>
       <p class="text-sm text-red-600 mb-4">{Phoenix.Flash.get(@flash, :error)}</p>
     <% end %>
 
-    <form action={~p"/login"} method="post" class="space-y-4">
+    <form action={assigns[:action] || ~p"/login"} method="post" class="space-y-4">
       <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
 
       <div>

@@ -50,6 +50,7 @@ defmodule BlitzChatWeb.Router do
     live_session :default, on_mount: BlitzChatWeb.LiveAuth do
       live "/", LobbyLive, :index
       live "/rooms/:slug", RoomLive, :show
+      live "/settings/api-keys", ApiKeysLive, :index
     end
 
     live_session :admin,
@@ -61,6 +62,8 @@ defmodule BlitzChatWeb.Router do
     post "/login", SessionController, :create
     get "/register", SessionController, :new_register
     post "/register", SessionController, :create_register
+    get "/admin/login", SessionController, :new_admin
+    post "/admin/login", SessionController, :create_admin
     delete "/logout", SessionController, :delete
   end
 
