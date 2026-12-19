@@ -39,7 +39,7 @@ defmodule BlitzChat.Accounts do
       when is_binary(username) and is_binary(password) do
     user = get_user_by_username(username)
 
-    if user && User.valid_password?(user, password) do
+    if User.valid_password?(user, password) do
       {:ok, user}
     else
       :error
