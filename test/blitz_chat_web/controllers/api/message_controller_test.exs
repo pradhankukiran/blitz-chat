@@ -143,5 +143,18 @@ defmodule BlitzChatWeb.Api.MessageControllerTest do
       body = json_response(conn, 200)
       assert length(body["data"]) <= 100
     end
+
+    test "does not create membership on read-only list", %{conn: conn} do
+      owner = user_fixture()
+      reader = user_fixture()
+      raw = key_fixture(reader, ["read"])
+      room = room_fixture(owner)
+
+      refute Chat.member?(room.id, reader.id)
+
+      conn = conn |> authed(raw) |> get("/api/v1/rooms/#{room.id}/messages")
+      assert json_response(conn, 200)
+      refute Chat.member?(room.id, reader.id)
+    end
   end
 end

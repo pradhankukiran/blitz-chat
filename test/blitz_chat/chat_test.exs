@@ -187,6 +187,32 @@ defmodule BlitzChat.ChatTest do
       assert :ok = Chat.ensure_can_access_room(room, outsider.id)
       assert Chat.member?(room.id, outsider.id)
     end
+
+    test "ensure_can_read_room allows reading without joining" do
+      creator = user_fixture()
+      room = room_fixture(creator)
+      outsider = user_fixture()
+
+      assert :ok = Chat.ensure_can_read_room(room, outsider.id)
+      refute Chat.member?(room.id, outsider.id)
+    end
+
+    test "ensure_can_read_room rejects archived and full rooms" do
+      creator = user_fixture()
+      room = room_fixture(creator)
+      outsider = user_fixture()
+      {:ok, archived} = Chat.archive_room(room)
+
+      assert {:error, :archived} = Chat.ensure_can_read_room(archived, outsider.id)
+
+      {:ok, full} =
+        Chat.create_room(
+          %{name: "Full #{System.unique_integer([:positive])}", max_members: 1},
+          creator.id
+        )
+
+      assert {:error, :room_full} = Chat.ensure_can_read_room(full, outsider.id)
+    end
   end
 
   describe "get_room/1 and get_room_by_slug/1 (non-raising)" do

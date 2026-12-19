@@ -156,42 +156,62 @@ defmodule BlitzChat.Chat do
   def ensure_can_access_room(nil, _), do: {:error, :not_found}
   def ensure_can_access_room(_, _), do: {:error, :not_found}
 
-  def join_room(room_id, user_id, opts \\ []) do
-    role = Keyword.get(opts, :role, "member")
+  @doc """
+  Checks whether a user may read an existing room without creating a membership.
 
-    with %Room{} = room <- get_room(room_id) || :not_found,
-         :ok <- check_not_archived(room),
-         :ok <- check_capacity(room, user_id) do
-      %RoomMembership{room_id: room_id, user_id: user_id}
-      |> RoomMembership.changeset(%{role: role})
-      |> Repo.insert(
-        on_conflict: :nothing,
-        conflict_target: [:room_id, :user_id]
-      )
-      |> case do
-        {:ok, membership} -> {:ok, membership}
-        {:error, changeset} -> {:error, changeset}
-      end
-    else
-      :not_found -> {:error, :not_found}
-      {:error, reason} -> {:error, reason}
+  - Archived room → `{:error, :archived}`
+  - Existing member → `:ok`
+  - Non-member while room has capacity → `:ok`
+  - Room at capacity → `{:error, :room_full}`
+  """
+  def ensure_can_read_room(%Room{is_archived: true}, _user_id), do: {:error, :archived}
+
+  def ensure_can_read_room(%Room{id: room_id, max_members: max_members}, user_id)
+      when is_binary(user_id) do
+    cond do
+      member?(room_id, user_id) -> :ok
+      room_member_count(room_id) < max_members -> :ok
+      true -> {:error, :room_full}
     end
   end
 
-  defp check_not_archived(%Room{is_archived: true}), do: {:error, :archived}
-  defp check_not_archived(%Room{}), do: :ok
+  def ensure_can_read_room(nil, _), do: {:error, :not_found}
+  def ensure_can_read_room(_, _), do: {:error, :not_found}
 
-  defp check_capacity(%Room{} = room, user_id) do
-    if member?(room.id, user_id) do
-      :ok
+  def join_room(room_id, user_id, opts \\ []) do
+    role = Keyword.get(opts, :role, "member")
+
+    with {:ok, uuid} <- Ecto.UUID.cast(room_id) do
+      Repo.transaction(fn ->
+        case Repo.one(from(r in Room, where: r.id == ^uuid, lock: "FOR UPDATE")) do
+          nil ->
+            Repo.rollback(:not_found)
+
+          %Room{is_archived: true} ->
+            Repo.rollback(:archived)
+
+          %Room{} = room ->
+            case Repo.get_by(RoomMembership, room_id: room.id, user_id: user_id) do
+              %RoomMembership{} = membership ->
+                membership
+
+              nil ->
+                if room_member_count(room.id) >= room.max_members do
+                  Repo.rollback(:room_full)
+                else
+                  %RoomMembership{room_id: room.id, user_id: user_id}
+                  |> RoomMembership.changeset(%{role: role})
+                  |> Repo.insert()
+                  |> case do
+                    {:ok, membership} -> membership
+                    {:error, changeset} -> Repo.rollback(changeset)
+                  end
+                end
+            end
+        end
+      end)
     else
-      count = room_member_count(room.id)
-
-      if count >= room.max_members do
-        {:error, :room_full}
-      else
-        :ok
-      end
+      :error -> {:error, :not_found}
     end
   end
 

@@ -30,7 +30,7 @@ defmodule BlitzChatWeb.Api.MessageController do
   def index(conn, %{"room_id" => room_id} = params) do
     with user_id when not is_nil(user_id) <- conn.assigns.api_key.user_id,
          {:ok, room} <- fetch_room(room_id),
-         :ok <- Chat.ensure_can_access_room(room, user_id),
+         :ok <- Chat.ensure_can_read_room(room, user_id),
          {:ok, opts} <- build_list_opts(params) do
       messages = Chat.list_messages(room.id, opts)
       json(conn, %{data: Enum.map(messages, &message_json/1)})
