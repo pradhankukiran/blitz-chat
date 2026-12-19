@@ -48,13 +48,7 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
-# Rate limiter backend (in-memory ETS; swap for Redis backend to scale horizontally)
-config :hammer,
-  backend: {Hammer.Backend.ETS, [expiry_ms: 60_000 * 60, cleanup_interval_ms: 60_000 * 10]}
-
-# Sentry logger handler (only captures when DSN is configured at runtime)
-config :logger, :sentry, level: :error
-
+# Sentry configuration (capture activates when SENTRY_DSN is configured at runtime)
 config :sentry,
   dsn: nil,
   environment_name: Mix.env()

@@ -51,6 +51,7 @@ defmodule BlitzChatWeb.Plugs.RateLimitTest do
   test "check/4 returns :allow and :deny tuples", %{bucket: bucket} do
     assert {:allow, 1} = RateLimit.check(bucket, "u1", 2, 60_000)
     assert {:allow, 2} = RateLimit.check(bucket, "u1", 2, 60_000)
-    assert {:deny, 2} = RateLimit.check(bucket, "u1", 2, 60_000)
+    assert {:deny, retry_after_ms} = RateLimit.check(bucket, "u1", 2, 60_000)
+    assert retry_after_ms > 0
   end
 end

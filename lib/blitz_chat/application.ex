@@ -7,9 +7,8 @@ defmodule BlitzChat.Application do
 
   @impl true
   def start(_type, _args) do
-    :logger.add_handlers(:sentry)
-
     children = [
+      BlitzChat.RateLimiter,
       BlitzChatWeb.Telemetry,
       BlitzChat.Repo,
       {DNSCluster, query: Application.get_env(:blitz_chat, :dns_cluster_query) || :ignore},

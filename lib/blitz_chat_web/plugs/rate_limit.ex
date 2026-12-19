@@ -14,13 +14,15 @@ defmodule BlitzChatWeb.Plugs.RateLimit do
   def call(conn, %{bucket: bucket, limit: limit, window_ms: window_ms, key_fn: key_fn}) do
     full_key = "#{bucket}:#{key_fn.(conn)}"
 
-    case Hammer.check_rate(full_key, window_ms, limit) do
+    case BlitzChat.RateLimiter.hit(full_key, window_ms, limit) do
       {:allow, _count} ->
         conn
 
-      {:deny, _limit} ->
+      {:deny, retry_after_ms} ->
+        retry_after_seconds = max(div(retry_after_ms + 999, 1000), 1)
+
         conn
-        |> put_resp_header("retry-after", Integer.to_string(div(window_ms, 1000)))
+        |> put_resp_header("retry-after", Integer.to_string(retry_after_seconds))
         |> put_status(:too_many_requests)
         |> Phoenix.Controller.json(%{
           error: %{code: "rate_limited", message: "Too many requests"}
@@ -30,7 +32,7 @@ defmodule BlitzChatWeb.Plugs.RateLimit do
   end
 
   def check(bucket, key, limit, window_ms) do
-    Hammer.check_rate("#{bucket}:#{key}", window_ms, limit)
+    BlitzChat.RateLimiter.hit("#{bucket}:#{key}", window_ms, limit)
   end
 
   @doc false
