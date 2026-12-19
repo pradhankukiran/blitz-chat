@@ -8,7 +8,7 @@ Phoenix 1.8 · LiveView · Per-room GenServers · REST API · Production-ready
 
 <br>
 
-[![Elixir](https://img.shields.io/badge/Elixir-1.18-4B275F?logo=elixir&logoColor=white)](https://elixir-lang.org/)
+[![Elixir](https://img.shields.io/badge/Elixir-1.20-4B275F?logo=elixir&logoColor=white)](https://elixir-lang.org/)
 [![Phoenix](https://img.shields.io/badge/Phoenix-1.8-FD4F00?logo=phoenixframework&logoColor=white)](https://phoenixframework.org/)
 [![LiveView](https://img.shields.io/badge/LiveView-1.1-FF6B6B)](https://hexdocs.pm/phoenix_live_view/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -106,7 +106,8 @@ Caddy issues Let's Encrypt certificates automatically on first boot (~30s).
 
 - **Migrations**: the app container does not auto-migrate. Run `/app/bin/migrate` after every deploy.
 - **Resource limits**: prod compose sets memory/CPU caps on `app`, `db`, and `caddy` as a baseline; tune for your host.
-- **Database TLS**: set `DATABASE_SSL=true` (default in runtime) and optionally `DATABASE_SSL_CA=/path/to/ca.pem` for peer verification. Compose on a private network can use `DATABASE_SSL=false`.
+- **Database TLS**: TLS is verified against the system CA store by default. Set `DATABASE_SSL_CA=/path/to/ca.pem` to pin a custom CA. Compose on a private network can use `DATABASE_SSL=false`.
+- **Reverse proxy**: `TRUST_PROXY_HEADERS=true` is the production default so rate limiting uses the client IP from trusted proxy headers. Set it to `false` if port 4000 is exposed directly.
 - **Backups**: Postgres data lives in the `db_data` volume. Example snapshot:
 
   ```bash
@@ -233,7 +234,7 @@ Errors forward to Sentry when `SENTRY_DSN` is set at runtime. Logs are structure
 - [ ] Redis backend for rate limiting (horizontal scale)
 - [ ] Multi-node room process distribution
 - [ ] End-to-end encryption
-- [ ] GitHub Actions CI pipeline
+- [x] GitHub Actions CI pipeline
 
 ## 📄 License
 
