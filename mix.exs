@@ -90,6 +90,7 @@ defmodule BlitzChat.MixProject do
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
       "assets.build": ["compile", "tailwind blitz_chat", "esbuild blitz_chat"],
       "assets.deploy": [
+        "compile",
         "tailwind blitz_chat --minify",
         "esbuild blitz_chat --minify",
         "phx.digest"
