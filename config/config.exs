@@ -53,6 +53,9 @@ config :sentry,
   dsn: nil,
   environment_name: Mix.env()
 
+# Trust reverse-proxy forwarding headers only when explicitly enabled (e.g. behind Caddy)
+config :blitz_chat, :trust_proxy_headers, false
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 

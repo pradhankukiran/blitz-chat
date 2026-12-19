@@ -57,5 +57,6 @@ defmodule BlitzChatWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
+  plug BlitzChatWeb.Plugs.RemoteIp
   plug BlitzChatWeb.Router
 end
