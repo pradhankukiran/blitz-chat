@@ -83,6 +83,71 @@ defmodule BlitzChat.Chat do
     |> Repo.update()
   end
 
+  def delete_room(%Room{} = room) do
+    Repo.delete(room)
+  end
+
+  def list_rooms_with_stats(opts \\ []) do
+    rooms = list_rooms(opts)
+    ids = Enum.map(rooms, & &1.id)
+
+    stats =
+      if ids == [] do
+        %{}
+      else
+        from(m in Message,
+          where: m.room_id in ^ids,
+          group_by: m.room_id,
+          select: {m.room_id, count(m.id), max(m.inserted_at)}
+        )
+        |> Repo.all()
+        |> Map.new(fn {room_id, count, last_at} ->
+          {room_id, %{message_count: count, last_message_at: last_at}}
+        end)
+      end
+
+    Enum.map(rooms, fn room ->
+      stat = Map.get(stats, room.id, %{message_count: 0, last_message_at: nil})
+
+      %{
+        id: room.id,
+        name: room.name,
+        slug: room.slug,
+        description: room.description,
+        max_members: room.max_members,
+        is_archived: room.is_archived,
+        created_by: room.created_by,
+        message_count: stat.message_count,
+        last_message_at: stat.last_message_at
+      }
+    end)
+  end
+
+  def room_card(room, overrides \\ %{}) do
+    Map.merge(
+      %{
+        id: room.id,
+        name: room.name,
+        slug: room.slug,
+        description: room.description,
+        max_members: room.max_members,
+        is_archived: room.is_archived,
+        created_by: room.created_by,
+        message_count: 0,
+        last_message_at: nil
+      },
+      overrides
+    )
+  end
+
+  def room_stats(room_id) do
+    from(m in Message,
+      where: m.room_id == ^room_id,
+      select: %{message_count: count(m.id), last_message_at: max(m.inserted_at)}
+    )
+    |> Repo.one()
+  end
+
   # Messages
 
   def list_messages(room_id, opts \\ []) do
@@ -116,6 +181,64 @@ defmodule BlitzChat.Chat do
       {:ok, message} -> {:ok, Repo.preload(message, :user)}
       error -> error
     end
+  end
+
+  def update_message(message_id, user_id, attrs, opts \\ []) do
+    with %Message{} = message <- get_message(message_id),
+         :ok <- authorize_message_change(message, user_id, opts) do
+      message
+      |> Message.update_changeset(attrs)
+      |> Repo.update()
+      |> case do
+        {:ok, updated} -> {:ok, Repo.preload(updated, :user)}
+        error -> error
+      end
+    else
+      nil -> {:error, :not_found}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  def delete_message(message_id, user_id, opts \\ []) do
+    with %Message{} = message <- get_message(message_id),
+         :ok <- authorize_message_change(message, user_id, opts) do
+      Repo.delete(message)
+    else
+      nil -> {:error, :not_found}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  def get_message(id) when is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} ->
+        case Repo.get(Message, uuid) do
+          nil -> nil
+          message -> Repo.preload(message, :user)
+        end
+
+      :error ->
+        nil
+    end
+  end
+
+  def get_message(_), do: nil
+
+  defp authorize_message_change(message, user_id, opts) do
+    if message.user_id == user_id or Keyword.get(opts, :admin, false) do
+      :ok
+    else
+      {:error, :forbidden}
+    end
+  end
+
+  def list_recent_messages(limit \\ 5) do
+    from(m in Message,
+      order_by: [desc: m.inserted_at],
+      limit: ^limit,
+      preload: [:user, :room]
+    )
+    |> Repo.all()
   end
 
   # Memberships

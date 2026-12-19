@@ -6,6 +6,7 @@ defmodule BlitzChat.Chat.Message do
   @foreign_key_type :binary_id
   schema "messages" do
     field :body, :string
+    field :edited_at, :utc_datetime_usec
 
     belongs_to :room, BlitzChat.Chat.Room
     belongs_to :user, BlitzChat.Accounts.User
@@ -20,5 +21,11 @@ defmodule BlitzChat.Chat.Message do
     |> validate_length(:body, min: 1, max: 5000)
     |> foreign_key_constraint(:room_id)
     |> foreign_key_constraint(:user_id)
+  end
+
+  def update_changeset(message, attrs) do
+    message
+    |> changeset(attrs)
+    |> put_change(:edited_at, DateTime.utc_now())
   end
 end

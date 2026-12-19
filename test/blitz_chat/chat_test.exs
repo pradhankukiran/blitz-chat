@@ -121,6 +121,41 @@ defmodule BlitzChat.ChatTest do
     end
   end
 
+  describe "update_message/4 and delete_message/3" do
+    test "author can edit and delete a message" do
+      author = user_fixture()
+      other = user_fixture()
+      room = room_fixture(author)
+      {:ok, message} = Chat.create_message(%{body: "original"}, room.id, author.id)
+
+      assert {:ok, updated} = Chat.update_message(message.id, author.id, %{body: "edited"})
+      assert updated.body == "edited"
+      assert updated.edited_at != nil
+
+      assert {:error, :forbidden} = Chat.update_message(message.id, other.id, %{body: "nope"})
+      assert {:error, :forbidden} = Chat.delete_message(message.id, other.id)
+
+      assert {:ok, _} = Chat.delete_message(message.id, author.id)
+      assert Chat.get_message(message.id) == nil
+    end
+  end
+
+  describe "room stats and recent messages" do
+    test "list_rooms_with_stats includes counts and last activity" do
+      creator = user_fixture()
+      room = room_fixture(creator)
+      {:ok, message} = Chat.create_message(%{body: "latest"}, room.id, creator.id)
+
+      card = Enum.find(Chat.list_rooms_with_stats(), &(&1.id == room.id))
+      assert card.message_count == 1
+      assert card.last_message_at == message.inserted_at
+
+      assert [recent] = Enum.filter(Chat.list_recent_messages(10), &(&1.id == message.id))
+      assert recent.room.id == room.id
+      assert recent.user.id == creator.id
+    end
+  end
+
   describe "list_messages/2" do
     test "caps limit to 100 and orders ASC by inserted_at" do
       creator = user_fixture()

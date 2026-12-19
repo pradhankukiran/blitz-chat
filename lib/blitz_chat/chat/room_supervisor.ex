@@ -35,6 +35,17 @@ defmodule BlitzChat.Chat.RoomSupervisor do
 
   defp wait_and_retry(_room_id, _attempts), do: {:error, :unavailable}
 
+  def stop_room(room_id) do
+    case Registry.lookup(BlitzChat.RoomRegistry, room_id) do
+      [{pid, _}] when is_pid(pid) ->
+        _ = DynamicSupervisor.terminate_child(__MODULE__, pid)
+        :ok
+
+      _ ->
+        :ok
+    end
+  end
+
   def active_room_count do
     DynamicSupervisor.count_children(__MODULE__).active
   end

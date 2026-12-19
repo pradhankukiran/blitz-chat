@@ -98,6 +98,8 @@ defmodule BlitzChat.Chat.RoomServer do
               {:new_message, message}
             )
 
+            Phoenix.PubSub.broadcast(BlitzChat.PubSub, "lobby", {:room_message, message})
+
             :telemetry.execute(
               [:blitz_chat, :room, :message_sent],
               %{count: 1},
