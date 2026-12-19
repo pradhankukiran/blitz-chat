@@ -59,8 +59,8 @@ if config_env() == :prod do
         [verify: :verify_peer, cacertfile: ca]
 
       true ->
-        # Prefer encrypting the link; set DATABASE_SSL_CA for full peer verify.
-        [verify: :verify_none]
+        # Verify against the system certificate store when no custom CA is given.
+        [verify: :verify_peer, cacerts: :public_key.cacerts_get()]
     end
 
   config :blitz_chat, BlitzChat.Repo,

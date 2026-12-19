@@ -21,9 +21,16 @@ defmodule BlitzChatWeb.Plugs.ApiKeyAuth do
     if Application.get_env(:blitz_chat, :api_key_sync_touch, false) do
       BlitzChat.ApiKeys.touch_last_used(id)
     else
-      Task.Supervisor.start_child(BlitzChat.TaskSupervisor, fn ->
-        BlitzChat.ApiKeys.touch_last_used(id)
-      end)
+      # Batch last_used_at writes to at most once every five minutes per key.
+      case BlitzChat.RateLimiter.hit("api_key_touch:#{id}", 300_000, 1) do
+        {:allow, _} ->
+          Task.Supervisor.start_child(BlitzChat.TaskSupervisor, fn ->
+            BlitzChat.ApiKeys.touch_last_used(id)
+          end)
+
+        {:deny, _} ->
+          :ok
+      end
     end
   end
 

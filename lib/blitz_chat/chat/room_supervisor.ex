@@ -25,13 +25,26 @@ defmodule BlitzChat.Chat.RoomSupervisor do
 
   def active_rooms do
     DynamicSupervisor.which_children(__MODULE__)
-    |> Enum.map(fn {_, pid, _, _} ->
-      try do
-        GenServer.call(pid, :get_stats, 1000)
-      catch
-        :exit, _ -> nil
-      end
+    |> Enum.flat_map(fn
+      {_, pid, _, _} when is_pid(pid) -> [pid]
+      _ -> []
     end)
-    |> Enum.reject(&is_nil/1)
+    |> Task.async_stream(
+      fn pid ->
+        try do
+          GenServer.call(pid, :get_stats, 1000)
+        catch
+          :exit, _ -> nil
+        end
+      end,
+      max_concurrency: 10,
+      timeout: 1100,
+      on_timeout: :kill_task,
+      ordered: false
+    )
+    |> Enum.flat_map(fn
+      {:ok, stats} when not is_nil(stats) -> [stats]
+      _ -> []
+    end)
   end
 end

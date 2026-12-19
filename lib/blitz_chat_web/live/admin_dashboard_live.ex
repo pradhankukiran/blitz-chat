@@ -6,7 +6,7 @@ defmodule BlitzChatWeb.AdminDashboardLive do
   @impl true
   def mount(_params, _session, socket) do
     if connected?(socket) do
-      :timer.send_interval(1000, :refresh)
+      :timer.send_interval(5_000, :refresh)
     end
 
     {:ok,
