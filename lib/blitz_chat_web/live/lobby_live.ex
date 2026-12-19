@@ -97,17 +97,6 @@ defmodule BlitzChatWeb.LobbyLive do
             >
               New Room
             </button>
-            <form action={~p"/logout"} method="post">
-              <input type="hidden" name="_method" value="delete" />
-              <input
-                type="hidden"
-                name="_csrf_token"
-                value={Plug.CSRFProtection.get_csrf_token()}
-              />
-              <button type="submit" class="btn btn-ghost btn-sm rounded-none text-gray-500">
-                Log out
-              </button>
-            </form>
           </div>
         </div>
 

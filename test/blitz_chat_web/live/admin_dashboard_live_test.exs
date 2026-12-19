@@ -20,8 +20,8 @@ defmodule BlitzChatWeb.AdminDashboardLiveTest do
     Plug.Test.init_test_session(conn, current_user_id: user.id)
   end
 
-  test "redirects unauthenticated visitor to /login", %{conn: conn} do
-    assert {:error, {:redirect, %{to: "/login"}}} = live(conn, "/admin")
+  test "redirects guests to / with admin access required", %{conn: conn} do
+    assert {:error, {:redirect, %{to: "/"}}} = live(conn, "/admin")
   end
 
   test "redirects logged-in non-admin to /", %{conn: conn} do

@@ -268,17 +268,6 @@ defmodule BlitzChatWeb.RoomLive do
         <div class="p-4 border-t border-gray-200">
           <p class="text-sm text-gray-700 font-medium">{@current_user.display_name}</p>
           <p class="text-xs text-gray-400">@{@current_user.username}</p>
-          <form action={~p"/logout"} method="post" class="mt-3">
-            <input type="hidden" name="_method" value="delete" />
-            <input
-              type="hidden"
-              name="_csrf_token"
-              value={Plug.CSRFProtection.get_csrf_token()}
-            />
-            <button type="submit" class="text-xs text-gray-500 hover:text-gray-700 underline">
-              Log out
-            </button>
-          </form>
         </div>
       </div>
 

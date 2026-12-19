@@ -2,18 +2,17 @@ defmodule BlitzChatWeb.LiveAuth do
   import Phoenix.LiveView
   import Phoenix.Component
 
-  def on_mount(:default, _params, session, socket) do
-    user_id = session["current_user_id"]
+  alias BlitzChat.Accounts
 
-    if user_id do
-      user = BlitzChat.Accounts.get_user!(user_id)
-      {:cont, assign(socket, :current_user, user)}
-    else
-      {:halt, redirect(socket, to: "/login")}
-    end
-  rescue
-    Ecto.NoResultsError ->
-      {:halt, redirect(socket, to: "/login")}
+  def on_mount(:default, _params, session, socket) do
+    user =
+      case session["current_user_id"] do
+        user_id when is_binary(user_id) -> Accounts.get_user(user_id)
+        _ -> nil
+      end
+
+    user = user || Accounts.create_guest_user!()
+    {:cont, assign(socket, :current_user, user)}
   end
 
   def on_mount(:ensure_admin, _params, _session, socket) do

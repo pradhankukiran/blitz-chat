@@ -14,9 +14,14 @@ defmodule BlitzChatWeb.SessionControllerTest do
     %{user: user}
   end
 
-  test "GET /login renders sign-in form", %{conn: conn} do
+  test "GET /login redirects directly to the lobby", %{conn: conn} do
     conn = get(conn, ~p"/login")
-    assert html_response(conn, 200) =~ "Sign in"
+    assert redirected_to(conn) == ~p"/"
+  end
+
+  test "GET /register redirects directly to the lobby", %{conn: conn} do
+    conn = get(conn, ~p"/register")
+    assert redirected_to(conn) == ~p"/"
   end
 
   test "POST /login with valid credentials sets session", %{conn: conn, user: user} do
@@ -30,7 +35,7 @@ defmodule BlitzChatWeb.SessionControllerTest do
     assert get_session(conn, :current_user_id) == user.id
   end
 
-  test "POST /login with wrong password does not set session", %{conn: conn} do
+  test "POST /login with wrong password does not set user session", %{conn: conn, user: user} do
     conn =
       post(conn, ~p"/login", %{
         "username" => "loginuser",
@@ -38,7 +43,7 @@ defmodule BlitzChatWeb.SessionControllerTest do
       })
 
     assert html_response(conn, 200) =~ "Invalid username or password"
-    refute get_session(conn, :current_user_id)
+    refute get_session(conn, :current_user_id) == user.id
   end
 
   test "POST /register creates user and signs in", %{conn: conn} do
