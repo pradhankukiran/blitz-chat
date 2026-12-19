@@ -9,7 +9,7 @@ defmodule BlitzChatWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <main class="min-h-screen bg-gray-50 py-6 sm:py-8">
+    <main id="main-content" class="min-h-screen bg-gray-50 py-6 sm:py-8" tabindex="-1">
       <.container max_width="xl">
         {render_slot(@inner_block)}
       </.container>

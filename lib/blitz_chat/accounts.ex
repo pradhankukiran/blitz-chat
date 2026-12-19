@@ -1,7 +1,7 @@
 defmodule BlitzChat.Accounts do
   import Ecto.Query
   alias BlitzChat.Repo
-  alias BlitzChat.Accounts.User
+  alias BlitzChat.Accounts.{User, Workspace, WorkspaceMember}
 
   def get_user!(id), do: Repo.get!(User, id)
 
@@ -116,6 +116,126 @@ defmodule BlitzChat.Accounts do
     user
     |> User.changeset(%{display_name: display_name})
     |> Repo.update()
+  end
+
+  # Workspaces
+
+  def ensure_personal_workspace(%User{} = user) do
+    case list_workspaces(user.id) do
+      [] ->
+        case create_workspace("#{user.display_name}'s Workspace", user.id) do
+          {:ok, workspace} -> {:ok, workspace}
+          {:error, reason} -> {:error, reason}
+        end
+
+      workspaces ->
+        {:ok, hd(workspaces)}
+    end
+  end
+
+  def list_workspaces(user_id) do
+    from(w in Workspace,
+      join: m in WorkspaceMember,
+      on: m.workspace_id == w.id,
+      where: m.user_id == ^user_id,
+      order_by: [asc: w.inserted_at],
+      select: %{id: w.id, name: w.name, slug: w.slug, role: m.role}
+    )
+    |> Repo.all()
+  end
+
+  def create_workspace(name, owner_id) when is_binary(name) do
+    name = String.trim(name)
+
+    if name == "" do
+      {:error, :invalid_name}
+    else
+      slug = unique_workspace_slug(Slug.slugify(name) || "workspace")
+
+      Repo.transaction(fn ->
+        workspace =
+          case %Workspace{created_by: owner_id}
+               |> Workspace.changeset(%{name: name, slug: slug})
+               |> Repo.insert() do
+            {:ok, workspace} -> workspace
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
+
+        case %WorkspaceMember{}
+             |> WorkspaceMember.changeset(%{
+               workspace_id: workspace.id,
+               user_id: owner_id,
+               role: "owner"
+             })
+             |> Repo.insert() do
+          {:ok, _member} -> workspace
+          {:error, changeset} -> Repo.rollback(changeset)
+        end
+      end)
+    end
+  end
+
+  def list_workspace_members(workspace_id) do
+    from(m in WorkspaceMember,
+      where: m.workspace_id == ^workspace_id,
+      join: u in assoc(m, :user),
+      order_by: [asc: m.inserted_at],
+      select: %{
+        id: m.id,
+        role: m.role,
+        user_id: u.id,
+        username: u.username,
+        display_name: u.display_name
+      }
+    )
+    |> Repo.all()
+  end
+
+  def workspace_role(workspace_id, user_id) do
+    from(m in WorkspaceMember,
+      where: m.workspace_id == ^workspace_id and m.user_id == ^user_id,
+      select: m.role
+    )
+    |> Repo.one()
+  end
+
+  def add_workspace_member(workspace_id, username, role, actor_id) do
+    actor_role = workspace_role(workspace_id, actor_id)
+
+    cond do
+      actor_role not in ~w(owner admin) ->
+        {:error, :forbidden}
+
+      role not in ~w(owner admin member) ->
+        {:error, :invalid_role}
+
+      true ->
+        case get_user_by_username(username) do
+          nil ->
+            {:error, :user_not_found}
+
+          user ->
+            %WorkspaceMember{}
+            |> WorkspaceMember.changeset(%{
+              workspace_id: workspace_id,
+              user_id: user.id,
+              role: role
+            })
+            |> Repo.insert(
+              on_conflict: {:replace, [:role]},
+              conflict_target: [:workspace_id, :user_id]
+            )
+        end
+    end
+  end
+
+  defp unique_workspace_slug(base) do
+    if Repo.get_by(Workspace, slug: base) do
+      suffix = :crypto.strong_rand_bytes(2) |> Base.encode16(case: :lower)
+      "#{base}-#{suffix}"
+    else
+      base
+    end
   end
 
   @doc false

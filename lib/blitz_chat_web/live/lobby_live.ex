@@ -115,6 +115,11 @@ defmodule BlitzChatWeb.LobbyLive do
      |> stream_insert(:rooms, card)}
   end
 
+  def handle_info({:room_updated, room}, socket) do
+    card = Chat.room_card(room, Chat.room_stats(room.id))
+    {:noreply, stream_insert(socket, :rooms, card)}
+  end
+
   def handle_info({:room_removed, room_id}, socket) do
     {:noreply,
      socket
@@ -207,6 +212,15 @@ defmodule BlitzChatWeb.LobbyLive do
               API keys
             </.button>
             <.button
+              link_type="live_redirect"
+              to={~p"/settings/workspace"}
+              variant="ghost"
+              color="gray"
+              size="sm"
+            >
+              Workspace
+            </.button>
+            <.button
               :if={@current_user.admin}
               link_type="live_redirect"
               to={~p"/admin"}
@@ -237,6 +251,24 @@ defmodule BlitzChatWeb.LobbyLive do
             </.button>
           </div>
         </header>
+
+        <div
+          x-data="{ show: true }"
+          x-show="show"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-info-200 bg-info-50 px-4 py-3 text-sm text-info-900"
+        >
+          <p>
+            Tip: click your name in the header to change your display name, or create a room
+            to start a conversation.
+          </p>
+          <button
+            type="button"
+            class="rounded-md px-2 py-1 text-xs font-medium text-info-800 hover:bg-info-100"
+            x-on:click="show = false"
+          >
+            Dismiss
+          </button>
+        </div>
 
         <section class="grid gap-3 sm:grid-cols-3">
           <.card>

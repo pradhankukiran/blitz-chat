@@ -45,6 +45,17 @@ const liveSocket = new LiveSocket("/live", Socket, {
 })
 
 window.Alpine = Alpine
+
+Alpine.data("copyLink", () => ({
+  copied: false,
+  copy() {
+    const text = this.$el.dataset.copy || window.location.href
+    navigator.clipboard?.writeText(text).catch(() => {})
+    this.copied = true
+    setTimeout(() => (this.copied = false), 1600)
+  },
+}))
+
 Alpine.start()
 
 // Show progress bar on live navigation and form submits

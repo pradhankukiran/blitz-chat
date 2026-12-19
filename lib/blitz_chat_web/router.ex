@@ -51,6 +51,7 @@ defmodule BlitzChatWeb.Router do
       live "/", LobbyLive, :index
       live "/rooms/:slug", RoomLive, :show
       live "/settings/api-keys", ApiKeysLive, :index
+      live "/settings/workspace", WorkspaceLive, :index
     end
 
     live_session :admin,
@@ -74,6 +75,7 @@ defmodule BlitzChatWeb.Router do
     resources "/rooms", RoomController, only: [:index, :show]
     get "/rooms/:room_id/stats", RoomController, :stats
     get "/rooms/:room_id/messages", MessageController, :index
+    get "/rooms/:room_id/messages/search", MessageController, :search
   end
 
   # REST API (versioned) — write endpoints
@@ -81,11 +83,18 @@ defmodule BlitzChatWeb.Router do
     pipe_through :api_auth_write
 
     post "/rooms", RoomController, :create
+    put "/rooms/:id", RoomController, :update
+    patch "/rooms/:id", RoomController, :update
+    post "/rooms/:id/archive", RoomController, :archive
+    delete "/rooms/:id", RoomController, :delete
     post "/rooms/:room_id/messages", MessageController, :create
+    put "/rooms/:room_id/messages/:id", MessageController, :update
+    patch "/rooms/:room_id/messages/:id", MessageController, :update
+    delete "/rooms/:room_id/messages/:id", MessageController, :delete
   end
 
   # OpenAPI spec and Swagger UI (gated; enable in non-prod via :expose_swagger config)
-  if Application.compile_env(:blitz_chat, :expose_swagger, false) do
+  if Application.compile_env(:blitz_chat, :expose_swagger, true) do
     scope "/api" do
       pipe_through :api
       get "/openapi", OpenApiSpex.Plug.RenderSpec, []

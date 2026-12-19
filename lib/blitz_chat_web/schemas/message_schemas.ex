@@ -32,6 +32,20 @@ defmodule BlitzChatWeb.Schemas.MessageResponse do
           display_name: %Schema{type: :string}
         }
       },
+      edited_at: %Schema{type: :string, format: :"date-time", nullable: true},
+      attachments: %Schema{
+        type: :array,
+        items: %Schema{
+          type: :object,
+          properties: %{
+            id: %Schema{type: :string, format: :uuid},
+            filename: %Schema{type: :string},
+            content_type: %Schema{type: :string},
+            size: %Schema{type: :integer},
+            url: %Schema{type: :string}
+          }
+        }
+      },
       inserted_at: %Schema{type: :string, format: :"date-time"}
     }
   })

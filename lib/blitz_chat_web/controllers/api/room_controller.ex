@@ -2,7 +2,7 @@ defmodule BlitzChatWeb.Api.RoomController do
   use BlitzChatWeb, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias BlitzChat.Chat
+  alias BlitzChat.{Accounts, Chat}
   alias BlitzChat.Chat.RoomSupervisor
 
   action_fallback BlitzChatWeb.Api.FallbackController
@@ -85,6 +85,89 @@ defmodule BlitzChatWeb.Api.RoomController do
     else
       nil -> {:error, :forbidden}
       {:error, _} = err -> err
+    end
+  end
+
+  operation(:update,
+    summary: "Update a room",
+    parameters: [id: [in: :path, type: :string, required: true]],
+    request_body: {"Room params", "application/json", BlitzChatWeb.Schemas.RoomRequest},
+    responses: [
+      ok: {"Room", "application/json", BlitzChatWeb.Schemas.RoomResponse},
+      forbidden: {"Error", "application/json", nil},
+      not_found: {"Error", "application/json", nil},
+      unprocessable_entity: {"Error", "application/json", nil}
+    ]
+  )
+
+  def update(conn, %{"id" => id} = params) do
+    with user_id when not is_nil(user_id) <- conn.assigns.api_key.user_id,
+         {:ok, room} <- fetch_room(id),
+         :ok <- authorize_room(room, user_id),
+         {:ok, updated} <- Chat.update_room(room, params) do
+      Phoenix.PubSub.broadcast(BlitzChat.PubSub, "lobby", {:room_updated, updated})
+      json(conn, %{data: room_json(updated)})
+    else
+      nil -> {:error, :forbidden}
+      {:error, _} = err -> err
+    end
+  end
+
+  operation(:archive,
+    summary: "Archive a room",
+    parameters: [id: [in: :path, type: :string, required: true]],
+    responses: [
+      ok: {"Room", "application/json", BlitzChatWeb.Schemas.RoomResponse},
+      forbidden: {"Error", "application/json", nil},
+      not_found: {"Error", "application/json", nil}
+    ]
+  )
+
+  def archive(conn, %{"id" => id}) do
+    with user_id when not is_nil(user_id) <- conn.assigns.api_key.user_id,
+         {:ok, room} <- fetch_room(id),
+         :ok <- authorize_room(room, user_id),
+         {:ok, updated} <- Chat.archive_room(room) do
+      RoomSupervisor.stop_room(updated.id)
+      Phoenix.PubSub.broadcast(BlitzChat.PubSub, "lobby", {:room_removed, updated.id})
+      json(conn, %{data: room_json(updated)})
+    else
+      nil -> {:error, :forbidden}
+      {:error, _} = err -> err
+    end
+  end
+
+  operation(:delete,
+    summary: "Delete a room",
+    parameters: [id: [in: :path, type: :string, required: true]],
+    responses: [
+      no_content: {"No Content", "application/json", nil},
+      forbidden: {"Error", "application/json", nil},
+      not_found: {"Error", "application/json", nil}
+    ]
+  )
+
+  def delete(conn, %{"id" => id}) do
+    with user_id when not is_nil(user_id) <- conn.assigns.api_key.user_id,
+         {:ok, room} <- fetch_room(id),
+         :ok <- authorize_room(room, user_id),
+         {:ok, deleted} <- Chat.delete_room(room) do
+      RoomSupervisor.stop_room(deleted.id)
+      Phoenix.PubSub.broadcast(BlitzChat.PubSub, "lobby", {:room_removed, deleted.id})
+      send_resp(conn, :no_content, "")
+    else
+      nil -> {:error, :forbidden}
+      {:error, _} = err -> err
+    end
+  end
+
+  defp authorize_room(room, user_id) do
+    user = Accounts.get_user(user_id)
+
+    if room.created_by == user_id or (user && user.admin) do
+      :ok
+    else
+      {:error, :forbidden}
     end
   end
 

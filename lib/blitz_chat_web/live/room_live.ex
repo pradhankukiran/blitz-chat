@@ -492,7 +492,18 @@ defmodule BlitzChatWeb.RoomLive do
               &times;
             </button>
           </div>
-          <.h2 no_margin class="mt-3">{@room.name}</.h2>
+          <div class="mt-3 flex items-start justify-between gap-2">
+            <.h2 no_margin>{@room.name}</.h2>
+            <button
+              type="button"
+              class="shrink-0 rounded-md border border-gray-200 px-2 py-1 text-[11px] text-gray-500 hover:bg-gray-50"
+              x-data="copyLink"
+              data-copy={BlitzChatWeb.Endpoint.url() <> "/rooms/#{@room.slug}"}
+              x-on:click="copy"
+            >
+              <span x-text="copied ? 'Copied!' : 'Copy link'">Copy link</span>
+            </button>
+          </div>
           <.p class="mt-1 text-xs text-gray-500">
             {@room.description || "No description yet"}
           </.p>
