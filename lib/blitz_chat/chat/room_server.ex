@@ -17,7 +17,7 @@ defmodule BlitzChat.Chat.RoomServer do
   end
 
   def send_message(room_id, user_id, body) do
-    send_message(room_id, user_id, body, 1)
+    send_message(room_id, user_id, body, 2)
   end
 
   defp send_message(room_id, user_id, body, retries_left) do
@@ -27,7 +27,8 @@ defmodule BlitzChat.Chat.RoomServer do
           GenServer.call(via(room_id), {:send_message, user_id, body})
         catch
           :exit, reason ->
-            if retries_left > 0 and noproc?(reason) do
+            if retries_left > 0 and retryable_exit?(reason) do
+              Process.sleep(10)
               send_message(room_id, user_id, body, retries_left - 1)
             else
               {:error, :room_unavailable}
@@ -39,11 +40,14 @@ defmodule BlitzChat.Chat.RoomServer do
     end
   end
 
-  defp noproc?(term) when term == :noproc, do: true
-  defp noproc?(%{__struct__: _}), do: false
-  defp noproc?(tuple) when is_tuple(tuple), do: tuple |> Tuple.to_list() |> Enum.any?(&noproc?/1)
-  defp noproc?(list) when is_list(list), do: Enum.any?(list, &noproc?/1)
-  defp noproc?(_), do: false
+  defp retryable_exit?(atom) when atom in [:noproc, :normal, :shutdown, :killed], do: true
+  defp retryable_exit?(%{__struct__: _}), do: false
+
+  defp retryable_exit?(tuple) when is_tuple(tuple),
+    do: tuple |> Tuple.to_list() |> Enum.any?(&retryable_exit?/1)
+
+  defp retryable_exit?(list) when is_list(list), do: Enum.any?(list, &retryable_exit?/1)
+  defp retryable_exit?(_), do: false
 
   def get_stats(room_id) do
     GenServer.call(via(room_id), :get_stats)
