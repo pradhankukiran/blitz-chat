@@ -23,12 +23,12 @@ defmodule BlitzChatWeb.LobbyLiveTest do
 
     assert has_element?(view, "#empty-lobby")
     refute html =~ "onclick="
-    refute has_element?(view, "#create_room_modal.modal-open")
+    refute has_element?(view, "#create_room_modal")
 
     view |> element("#new-room-button") |> render_click()
-    assert has_element?(view, "#create_room_modal.modal-open")
+    assert has_element?(view, "#create_room_modal")
 
-    view |> element(".modal-box button[phx-click='close_create_room_modal']") |> render_click()
-    refute has_element?(view, "#create_room_modal.modal-open")
+    render_hook(view, "close_modal", %{})
+    refute has_element?(view, "#create_room_modal")
   end
 end

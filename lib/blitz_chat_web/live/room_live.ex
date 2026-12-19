@@ -402,9 +402,9 @@ defmodule BlitzChatWeb.RoomLive do
       >
         <div class="border-b border-gray-200 p-4">
           <div class="flex items-center justify-between gap-2">
-            <.link navigate={~p"/"} class="text-sm text-gray-500 hover:text-gray-700">
+            <.a to={~p"/"} link_type="live_redirect" class="text-sm text-gray-500 hover:text-gray-700">
               &larr; Back to Lobby
-            </.link>
+            </.a>
             <button
               type="button"
               class="text-gray-400 hover:text-gray-600 md:hidden"
@@ -414,22 +414,22 @@ defmodule BlitzChatWeb.RoomLive do
               &times;
             </button>
           </div>
-          <h2 class="mt-3 text-lg font-bold text-gray-900">{@room.name}</h2>
-          <p class="mt-1 text-xs text-gray-500">
+          <.h2 no_margin class="mt-3">{@room.name}</.h2>
+          <.p class="mt-1 text-xs text-gray-500">
             {@room.description || "No description yet"}
-          </p>
+          </.p>
         </div>
 
         <div class="flex-1 overflow-y-auto p-4">
           <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
             Online ({map_size(@presences)})
           </h3>
-          <p :if={map_size(@presences) == 0} class="text-xs text-gray-400">
+          <.p :if={map_size(@presences) == 0} class="text-xs text-gray-400">
             No one else is here yet.
-          </p>
+          </.p>
           <ul class="space-y-3">
             <li :for={user <- presence_list(@presences)} class="flex items-center gap-2 text-sm">
-              <.avatar user={user} size="size-7 text-[10px]" />
+              <.avatar name={user.display_name} size="xs" random_color />
               <span class="truncate text-gray-700">{user.display_name}</span>
               <span :if={user.typing} class="ml-auto text-xs italic text-gray-400">
                 typing...
@@ -440,7 +440,7 @@ defmodule BlitzChatWeb.RoomLive do
 
         <div class="border-t border-gray-200 p-4">
           <div class="flex items-center gap-2">
-            <.avatar user={@current_user} size="size-8 text-[10px]" />
+            <.avatar name={@current_user.display_name} size="sm" random_color />
             <div class="min-w-0">
               <p class="truncate text-sm font-medium text-gray-700">
                 {@current_user.display_name}
@@ -452,28 +452,32 @@ defmodule BlitzChatWeb.RoomLive do
 
         <div
           :if={can_manage_room?(@current_user, @room)}
-          class="border-t border-gray-200 p-4 space-y-2"
+          class="space-y-2 border-t border-gray-200 p-4"
         >
           <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
             Manage room
           </p>
           <div class="flex gap-2">
-            <button
+            <.button
               type="button"
-              class="btn btn-ghost btn-xs"
+              size="xs"
+              variant="ghost"
+              color="gray"
               phx-click="archive_room"
               data-confirm="Archive this room?"
             >
               Archive
-            </button>
-            <button
+            </.button>
+            <.button
               type="button"
-              class="btn btn-ghost btn-xs text-red-600"
+              size="xs"
+              variant="ghost"
+              color="danger"
               phx-click="delete_room"
               data-confirm="Delete this room permanently?"
             >
               Delete
-            </button>
+            </.button>
           </div>
         </div>
       </div>
@@ -490,15 +494,17 @@ defmodule BlitzChatWeb.RoomLive do
         </button>
 
         <div :if={@has_more} class="border-b border-gray-200 bg-white px-4 py-2 text-center">
-          <button
+          <.button
             id="load-more-messages"
             type="button"
             phx-click="load_more"
-            class="btn btn-ghost btn-xs"
-            phx-disable-with="Loading..."
+            variant="ghost"
+            color="gray"
+            size="xs"
+            loading={false}
           >
             Load older messages
-          </button>
+          </.button>
         </div>
 
         <%!-- Messages --%>
@@ -509,15 +515,17 @@ defmodule BlitzChatWeb.RoomLive do
             phx-update="stream"
             phx-hook="ScrollBottom"
           >
-            <div
+            <.empty
               id="empty-chat"
-              class="hidden only:block py-16 text-center text-sm text-gray-400"
-            >
-              No messages yet. Say hello!
-            </div>
+              variant="compact"
+              size="sm"
+              title="No messages yet"
+              description="Say hello to start the conversation."
+              class="hidden only:block"
+            />
 
             <div :for={{dom_id, message} <- @streams.messages} id={dom_id} class="flex gap-3">
-              <.avatar user={message.user} size="size-9 text-xs" />
+              <.avatar name={message.user.display_name} size="sm" random_color />
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline gap-2">
                   <span class="text-sm font-semibold text-gray-900">
@@ -536,53 +544,60 @@ defmodule BlitzChatWeb.RoomLive do
                     class="mt-2 space-y-2"
                   >
                     <input type="hidden" name="message_id" value={message.id} />
-                    <textarea
+                    <.input
+                      type="textarea"
                       name="body"
+                      id={"edit-body-#{message.id}"}
+                      value={message.body}
                       rows="2"
                       maxlength="5000"
                       required
-                      class="textarea textarea-bordered w-full text-sm"
-                    >{message.body}</textarea>
+                      class="w-full"
+                    />
                     <div class="flex gap-2">
-                      <button
-                        type="submit"
-                        class="btn btn-neutral btn-xs"
-                        phx-disable-with="Saving..."
-                      >
+                      <.button type="submit" size="xs" loading={false}>
                         Save
-                      </button>
-                      <button
+                      </.button>
+                      <.button
                         type="button"
-                        class="btn btn-ghost btn-xs"
+                        variant="ghost"
+                        color="gray"
+                        size="xs"
                         phx-click="cancel_edit"
                       >
                         Cancel
-                      </button>
+                      </.button>
                     </div>
                   </form>
                 <% else %>
                   <p class="mt-0.5 break-words text-sm text-gray-700">{message.body}</p>
                   <div
                     :if={can_manage_message?(@current_user, @room, message)}
-                    class="mt-1 flex gap-2 text-[11px] text-gray-400"
+                    class="mt-1 flex gap-1"
                   >
-                    <button
+                    <.button
                       type="button"
-                      class="hover:text-gray-700 hover:underline"
+                      variant="ghost"
+                      color="gray"
+                      size="xs"
+                      class="px-1.5 py-0.5 text-[11px]"
                       phx-click="edit_message"
                       phx-value-id={message.id}
                     >
                       Edit
-                    </button>
-                    <button
+                    </.button>
+                    <.button
                       type="button"
-                      class="hover:text-red-600 hover:underline"
+                      variant="ghost"
+                      color="danger"
+                      size="xs"
+                      class="px-1.5 py-0.5 text-[11px]"
                       phx-click="delete_message"
                       phx-value-id={message.id}
                       data-confirm="Delete this message?"
                     >
                       Delete
-                    </button>
+                    </.button>
                   </div>
                 <% end %>
               </div>
@@ -592,7 +607,7 @@ defmodule BlitzChatWeb.RoomLive do
           <button
             id="new-messages-indicator"
             type="button"
-            class="btn btn-neutral btn-xs absolute bottom-4 left-1/2 hidden -translate-x-1/2 shadow-lg"
+            class="absolute bottom-4 left-1/2 hidden -translate-x-1/2 rounded-full bg-gray-900 px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-gray-800"
           >
             New messages ↓
           </button>
@@ -614,22 +629,20 @@ defmodule BlitzChatWeb.RoomLive do
             id="send-message-form"
             class="flex gap-2"
           >
-            <input
+            <.input
               type="text"
               name="body"
+              id="message-body"
               placeholder="Type a message..."
               autocomplete="off"
               maxlength="5000"
-              class="input input-bordered flex-1"
+              required
               autofocus
+              class="flex-1"
             />
-            <button
-              type="submit"
-              class="btn btn-neutral"
-              phx-disable-with="Sending..."
-            >
+            <.button type="submit" loading={false}>
               Send
-            </button>
+            </.button>
           </form>
         </div>
       </div>

@@ -53,6 +53,10 @@ config :sentry,
   dsn: nil,
   environment_name: Mix.env()
 
+config :petal_components,
+       :error_translator_function,
+       {BlitzChatWeb.CoreComponents, :translate_error}
+
 # Trust reverse-proxy forwarding headers only when explicitly enabled (e.g. behind Caddy)
 config :blitz_chat, :trust_proxy_headers, false
 

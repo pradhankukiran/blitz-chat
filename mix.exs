@@ -65,6 +65,7 @@ defmodule BlitzChat.MixProject do
       {:dns_cluster, "~> 0.3"},
       {:bandit, "~> 1.16"},
       {:open_api_spex, "~> 3.22"},
+      {:petal_components, "~> 4.19"},
       {:slugify, "~> 1.3"},
       {:hammer, "~> 7.6"},
       {:telemetry_metrics_prometheus_core, "~> 1.2"},

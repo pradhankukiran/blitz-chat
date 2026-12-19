@@ -80,147 +80,135 @@ defmodule BlitzChatWeb.ApiKeysLive do
       <div class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 class="text-2xl font-bold tracking-tight text-gray-900">API Keys</h1>
-            <p class="text-sm text-gray-500">
+            <.h1 no_margin class="tracking-tight">API Keys</.h1>
+            <.p class="text-sm text-gray-500">
               Create keys for the versioned REST API. Keys are shown once after creation.
-            </p>
+            </.p>
           </div>
-          <.link navigate={~p"/"} class="btn btn-ghost btn-sm">&larr; Back to Lobby</.link>
+          <.button
+            link_type="live_redirect"
+            to={~p"/"}
+            variant="ghost"
+            color="gray"
+            size="sm"
+          >
+            &larr; Back to Lobby
+          </.button>
         </div>
 
-        <div
+        <.alert
           :if={@raw_key}
           id="new-api-key-panel"
-          class="rounded-xl border border-emerald-200 bg-emerald-50 p-4"
+          color="success"
+          variant="outline"
+          heading="Copy your new API key now"
+          with_icon
         >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-sm font-semibold text-emerald-900">
-                Copy your new API key now. It won't be shown again.
-              </p>
-              <code
-                id="new-api-key-value"
-                class="mt-2 block break-all rounded-lg bg-white p-3 text-sm text-gray-900"
-              >
-                {@raw_key}
-              </code>
-            </div>
-            <button
+          It won't be shown again.
+          <code
+            id="new-api-key-value"
+            class="mt-2 block break-all rounded-lg bg-gray-100 p-3 font-mono text-sm text-gray-900"
+          >
+            {@raw_key}
+          </code>
+          <:actions>
+            <.button
               type="button"
-              class="btn btn-ghost btn-xs"
+              variant="ghost"
+              color="gray"
+              size="xs"
               phx-click="dismiss_raw_key"
             >
               Dismiss
-            </button>
-          </div>
-        </div>
+            </.button>
+          </:actions>
+        </.alert>
 
-        <section class="rounded-xl border border-gray-200 bg-white p-5">
-          <h2 class="text-lg font-semibold text-gray-900">Create key</h2>
-          <form phx-submit="create_key" id="create-api-key-form" class="mt-4 space-y-4">
-            <div>
-              <label class="mb-1 block text-sm font-medium text-gray-700" for="key-label">
-                Label
-              </label>
-              <input
-                id="key-label"
-                type="text"
+        <.card>
+          <div class="p-5">
+            <.h2 no_margin>Create key</.h2>
+            <form phx-submit="create_key" id="create-api-key-form" class="mt-4 space-y-4">
+              <.field
                 name="label"
+                id="key-label"
+                label="Label"
                 required
                 maxlength="100"
-                class="input input-bordered w-full max-w-md"
                 placeholder="My integration"
+                wrapper_class="max-w-md"
               />
-            </div>
-            <fieldset>
-              <legend class="mb-2 text-sm font-medium text-gray-700">Scopes</legend>
-              <div class="flex flex-wrap gap-4 text-sm text-gray-700">
-                <label class="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="scopes[]"
-                    value="read"
-                    checked
-                    class="checkbox checkbox-sm"
-                  /> Read
-                </label>
-                <label class="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="scopes[]"
-                    value="write"
-                    class="checkbox checkbox-sm"
-                  /> Write
-                </label>
-              </div>
-            </fieldset>
-            <button type="submit" class="btn btn-neutral btn-sm" phx-disable-with="Creating...">
-              Create API key
-            </button>
-          </form>
-        </section>
+              <.field
+                type="checkbox-group"
+                name="scopes"
+                label="Scopes"
+                options={[{"Read", "read"}, {"Write", "write"}]}
+                checked={["read"]}
+                group_layout="row"
+              />
+              <.button type="submit" size="sm" phx-disable-with="Creating...">
+                Create API key
+              </.button>
+            </form>
+          </div>
+        </.card>
 
-        <section class="rounded-xl border border-gray-200 bg-white">
-          <div class="border-b border-gray-200 px-5 py-4">
-            <h2 class="text-lg font-semibold text-gray-900">Your keys</h2>
+        <.card>
+          <div class="border-b border-gray-200 p-5">
+            <.h2 no_margin>Your keys</.h2>
           </div>
-          <p :if={@keys == []} class="px-5 py-10 text-center text-sm text-gray-400">
-            No API keys yet.
-          </p>
-          <div :if={@keys != []} class="overflow-x-auto">
-            <table class="w-full text-sm">
-              <thead>
-                <tr class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400">
-                  <th class="px-5 py-3 font-medium">Label</th>
-                  <th class="px-5 py-3 font-medium">Prefix</th>
-                  <th class="px-5 py-3 font-medium">Scopes</th>
-                  <th class="px-5 py-3 font-medium">Status</th>
-                  <th class="px-5 py-3 font-medium">Last used</th>
-                  <th class="px-5 py-3 font-medium">Created</th>
-                  <th class="px-5 py-3 font-medium"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr :for={key <- @keys} class="border-b border-gray-50 last:border-0">
-                  <td class="px-5 py-3 font-medium text-gray-900">{key.label}</td>
-                  <td class="px-5 py-3 font-mono text-xs text-gray-600">
-                    {key.key_prefix}…
-                  </td>
-                  <td class="px-5 py-3">
-                    <div class="flex flex-wrap gap-1">
-                      <span :for={scope <- key.scopes} class="badge badge-ghost badge-xs">
-                        {scope}
-                      </span>
-                    </div>
-                  </td>
-                  <td class="px-5 py-3">
-                    <span class={[
-                      "badge badge-sm",
-                      key.is_active && "badge-success",
-                      !key.is_active && "badge-ghost"
-                    ]}>
-                      {if key.is_active, do: "Active", else: "Revoked"}
-                    </span>
-                  </td>
-                  <td class="px-5 py-3 text-gray-500">{format_datetime(key.last_used_at)}</td>
-                  <td class="px-5 py-3 text-gray-500">{format_datetime(key.inserted_at)}</td>
-                  <td class="px-5 py-3 text-right">
-                    <button
-                      :if={key.is_active}
-                      type="button"
-                      class="btn btn-ghost btn-xs text-red-600"
-                      phx-click="revoke_key"
-                      phx-value-id={key.id}
-                      data-confirm="Revoke this API key?"
-                    >
-                      Revoke
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+          <.table id="api-keys-table" rows={@keys}>
+            <:col :let={key} label="Label">
+              <span class="font-medium text-gray-900">{key.label}</span>
+            </:col>
+            <:col :let={key} label="Prefix">
+              <span class="font-mono text-xs text-gray-600">{key.key_prefix}…</span>
+            </:col>
+            <:col :let={key} label="Scopes">
+              <div class="flex flex-wrap gap-1">
+                <.badge :for={scope <- key.scopes} color="gray" variant="light" size="xs">
+                  {scope}
+                </.badge>
+              </div>
+            </:col>
+            <:col :let={key} label="Status">
+              <.badge
+                color={if key.is_active, do: "success", else: "gray"}
+                variant="soft"
+                size="sm"
+              >
+                {if key.is_active, do: "Active", else: "Revoked"}
+              </.badge>
+            </:col>
+            <:col :let={key} label="Last used">
+              <span class="text-gray-500">{format_datetime(key.last_used_at)}</span>
+            </:col>
+            <:col :let={key} label="Created">
+              <span class="text-gray-500">{format_datetime(key.inserted_at)}</span>
+            </:col>
+            <:col :let={key} label="">
+              <.button
+                :if={key.is_active}
+                type="button"
+                variant="ghost"
+                color="danger"
+                size="xs"
+                phx-click="revoke_key"
+                phx-value-id={key.id}
+                data-confirm="Revoke this API key?"
+              >
+                Revoke
+              </.button>
+            </:col>
+            <:empty_state>
+              <.empty
+                variant="compact"
+                size="sm"
+                title="No API keys yet"
+                description="Create a key to start using the REST API."
+              />
+            </:empty_state>
+          </.table>
+        </.card>
       </div>
     </Layouts.app>
     """

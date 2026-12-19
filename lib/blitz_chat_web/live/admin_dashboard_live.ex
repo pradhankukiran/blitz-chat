@@ -34,10 +34,18 @@ defmodule BlitzChatWeb.AdminDashboardLive do
     ~H"""
     <Layouts.app flash={@flash}>
       <div class="space-y-6">
-        <div class="flex items-center justify-between">
-          <h1 class="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <.h1 no_margin class="tracking-tight">Admin Dashboard</.h1>
           <div class="flex items-center gap-2">
-            <.link navigate={~p"/"} class="btn btn-ghost btn-sm rounded-none">&larr; Lobby</.link>
+            <.button
+              link_type="live_redirect"
+              to={~p"/"}
+              variant="ghost"
+              color="gray"
+              size="sm"
+            >
+              &larr; Lobby
+            </.button>
             <form action={~p"/logout"} method="post">
               <input type="hidden" name="_method" value="delete" />
               <input
@@ -45,77 +53,84 @@ defmodule BlitzChatWeb.AdminDashboardLive do
                 name="_csrf_token"
                 value={Plug.CSRFProtection.get_csrf_token()}
               />
-              <button type="submit" class="btn btn-ghost btn-sm rounded-none text-gray-500">
+              <.button type="submit" variant="ghost" color="gray" size="sm">
                 Exit admin
-              </button>
+              </.button>
             </form>
           </div>
         </div>
 
-        <%!-- Stats cards --%>
-        <div class="grid grid-cols-3 gap-4">
-          <div class="border border-gray-200 p-6">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Active Rooms</p>
-            <p class="text-3xl font-bold text-gray-900 mt-1">{@active_rooms}</p>
-          </div>
-          <div class="border border-gray-200 p-6">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Total Messages</p>
-            <p class="text-3xl font-bold text-gray-900 mt-1">{@total_messages}</p>
-          </div>
-          <div class="border border-gray-200 p-6">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">BEAM Processes</p>
-            <p class="text-3xl font-bold text-gray-900 mt-1">{:erlang.system_info(:process_count)}</p>
-          </div>
+        <div class="grid gap-4 sm:grid-cols-3">
+          <.card>
+            <div class="p-5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Active Rooms
+              </p>
+              <p class="mt-1 text-3xl font-bold text-gray-900">{@active_rooms}</p>
+            </div>
+          </.card>
+          <.card>
+            <div class="p-5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Total Messages
+              </p>
+              <p class="mt-1 text-3xl font-bold text-gray-900">{@total_messages}</p>
+            </div>
+          </.card>
+          <.card>
+            <div class="p-5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                BEAM Processes
+              </p>
+              <p class="mt-1 text-3xl font-bold text-gray-900">
+                {:erlang.system_info(:process_count)}
+              </p>
+            </div>
+          </.card>
         </div>
 
-        <%!-- Room processes table --%>
-        <div class="border border-gray-200">
-          <div class="px-4 py-3 border-b border-gray-200">
-            <h2 class="text-sm font-semibold text-gray-900">Active Room Processes</h2>
+        <.card>
+          <div class="border-b border-gray-200 p-5">
+            <.h2 no_margin>Active Room Processes</.h2>
           </div>
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-b border-gray-100 text-left text-xs text-gray-400 uppercase tracking-wide">
-                <th class="px-4 py-2 font-medium">Room</th>
-                <th class="px-4 py-2 font-medium">Memory</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={room <- @room_stats} class="border-b border-gray-50">
-                <td class="px-4 py-2 font-medium text-gray-900">{room.room_slug}</td>
-                <td class="px-4 py-2 text-gray-600">{format_bytes(room.memory)}</td>
-              </tr>
-              <tr :if={@room_stats == []}>
-                <td colspan="2" class="px-4 py-8 text-center text-gray-400">
-                  No active room processes
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+          <div class="p-5">
+            <.table id="admin-room-processes" rows={@room_stats}>
+              <:col :let={room} label="Room">
+                <span class="font-medium text-gray-900">{room.room_slug}</span>
+              </:col>
+              <:col :let={room} label="Memory">
+                <span class="text-gray-600">{format_bytes(room.memory)}</span>
+              </:col>
+              <:empty_state>
+                No active room processes
+              </:empty_state>
+            </.table>
+          </div>
+        </.card>
 
-        <%!-- BEAM info --%>
-        <div class="border border-gray-200 p-4">
-          <h2 class="text-sm font-semibold text-gray-900 mb-3">BEAM Runtime</h2>
-          <div class="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <span class="text-gray-400">Schedulers:</span>
-              <span class="text-gray-900 ml-2">{:erlang.system_info(:schedulers_online)}</span>
-            </div>
-            <div>
-              <span class="text-gray-400">Atoms:</span>
-              <span class="text-gray-900 ml-2">{:erlang.system_info(:atom_count)}</span>
-            </div>
-            <div>
-              <span class="text-gray-400">Total Memory:</span>
-              <span class="text-gray-900 ml-2">{format_bytes(:erlang.memory(:total))}</span>
-            </div>
-            <div>
-              <span class="text-gray-400">Process Memory:</span>
-              <span class="text-gray-900 ml-2">{format_bytes(:erlang.memory(:processes))}</span>
+        <.card>
+          <div class="p-5">
+            <.h2 no_margin class="mb-4">BEAM Runtime</.h2>
+            <div class="grid gap-4 text-sm sm:grid-cols-2">
+              <div class="flex justify-between gap-3">
+                <span class="text-gray-400">Schedulers:</span>
+                <span class="text-gray-900">{:erlang.system_info(:schedulers_online)}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-gray-400">Atoms:</span>
+                <span class="text-gray-900">{:erlang.system_info(:atom_count)}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-gray-400">Total Memory:</span>
+                <span class="text-gray-900">{format_bytes(:erlang.memory(:total))}</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-gray-400">Process Memory:</span>
+                <span class="text-gray-900">{format_bytes(:erlang.memory(:processes))}</span>
+              </div>
             </div>
           </div>
-        </div>
+        </.card>
       </div>
     </Layouts.app>
     """

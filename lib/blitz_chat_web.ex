@@ -84,9 +84,9 @@ defmodule BlitzChatWeb do
 
       # HTML escaping functionality
       import Phoenix.HTML
-      # Core UI components
-      import BlitzChatWeb.CoreComponents
-      import BlitzChatWeb.UserAvatar
+      # Core UI components and PetalComponents
+      use PetalComponents
+      import BlitzChatWeb.CoreComponents, except: [button: 1, icon: 1, input: 1, table: 1]
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

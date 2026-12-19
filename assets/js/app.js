@@ -25,9 +25,10 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/blitz_chat"
 import topbar from "../vendor/topbar"
 import Alpine from "../vendor/alpine-csp"
+import PetalComponents from "../../deps/petal_components/assets/js/petal_components"
 import {ScrollBottom} from "./hooks/scroll_bottom"
 
-const Hooks = {ScrollBottom, ...colocatedHooks}
+const Hooks = {ScrollBottom, ...colocatedHooks, ...PetalComponents}
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {

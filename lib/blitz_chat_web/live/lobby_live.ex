@@ -31,16 +31,16 @@ defmodule BlitzChatWeb.LobbyLive do
     {:noreply, assign(socket, :create_room_modal_open, true)}
   end
 
-  def handle_event("close_create_room_modal", _params, socket) do
-    {:noreply, assign(socket, :create_room_modal_open, false)}
-  end
-
   def handle_event("open_profile_modal", _params, socket) do
     {:noreply, assign(socket, :profile_modal_open, true)}
   end
 
-  def handle_event("close_profile_modal", _params, socket) do
-    {:noreply, assign(socket, :profile_modal_open, false)}
+  def handle_event("close_modal", _params, socket) do
+    {:noreply,
+     assign(socket,
+       create_room_modal_open: false,
+       profile_modal_open: false
+     )}
   end
 
   def handle_event("update_display_name", %{"display_name" => display_name}, socket)
@@ -188,93 +188,110 @@ defmodule BlitzChatWeb.LobbyLive do
       <div class="space-y-8">
         <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-center gap-3">
-            <div class="flex size-11 items-center justify-center rounded-xl bg-neutral-900 text-lg font-black text-white">
+            <div class="flex size-11 items-center justify-center rounded-xl bg-gray-900 text-lg font-black text-white">
               B
             </div>
             <div>
-              <h1 class="text-2xl font-bold tracking-tight text-gray-900">BlitzChat</h1>
-              <p class="text-sm text-gray-500">Real-time conversations, powered by BEAM</p>
+              <.h1 no_margin class="tracking-tight">BlitzChat</.h1>
+              <.text_muted class="text-sm">
+                Real-time conversations, powered by BEAM
+              </.text_muted>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <.link
-              navigate={~p"/settings/api-keys"}
-              class="btn btn-ghost btn-sm"
+            <.button
+              link_type="live_redirect"
+              to={~p"/settings/api-keys"}
+              variant="ghost"
+              color="gray"
+              size="sm"
             >
               API keys
-            </.link>
-            <.link
+            </.button>
+            <.button
               :if={@current_user.admin}
-              navigate={~p"/admin"}
-              class="btn btn-ghost btn-sm"
+              link_type="live_redirect"
+              to={~p"/admin"}
+              variant="ghost"
+              color="gray"
+              size="sm"
             >
               Admin
-            </.link>
-            <button
+            </.button>
+            <.button
               type="button"
-              class="btn btn-ghost btn-sm gap-2"
+              variant="ghost"
+              color="gray"
+              size="sm"
+              class="gap-2 py-1"
               phx-click="open_profile_modal"
             >
-              <.avatar user={@current_user} size="size-6 text-[10px]" />
+              <.avatar name={@current_user.display_name} size="xs" random_color />
               <span>{@current_user.display_name}</span>
-            </button>
-            <button
+            </.button>
+            <.button
               id="new-room-button"
               type="button"
-              class="btn btn-neutral btn-sm"
+              size="sm"
               phx-click="open_create_room_modal"
             >
               New Room
-            </button>
+            </.button>
           </div>
         </header>
 
         <section class="grid gap-3 sm:grid-cols-3">
-          <div class="rounded-xl border border-gray-200 bg-white p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">Rooms</p>
-            <p class="mt-1 text-2xl font-bold text-gray-900">{@room_count}</p>
-          </div>
-          <div class="rounded-xl border border-gray-200 bg-white p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Messages
-            </p>
-            <p class="mt-1 text-2xl font-bold text-gray-900">{@total_messages}</p>
-          </div>
-          <div class="rounded-xl border border-gray-200 bg-white p-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Online now
-            </p>
-            <p class="mt-1 flex items-center gap-2 text-2xl font-bold text-gray-900">
-              <span class="inline-block size-2.5 rounded-full bg-emerald-500"></span>
-              {total_online(@room_ids)}
-            </p>
-          </div>
+          <.card>
+            <div class="p-4">
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">Rooms</p>
+              <p class="mt-1 text-2xl font-bold text-gray-900">{@room_count}</p>
+            </div>
+          </.card>
+          <.card>
+            <div class="p-4">
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Messages
+              </p>
+              <p class="mt-1 text-2xl font-bold text-gray-900">{@total_messages}</p>
+            </div>
+          </.card>
+          <.card>
+            <div class="p-4">
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Online now
+              </p>
+              <p class="mt-1 flex items-center gap-2 text-2xl font-bold text-gray-900">
+                <span class="inline-block size-2.5 rounded-full bg-success-500"></span>
+                {total_online(@room_ids)}
+              </p>
+            </div>
+          </.card>
         </section>
 
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section class="space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-lg font-semibold text-gray-900">Rooms</h2>
+              <.h2 no_margin>Rooms</.h2>
               <span class="text-xs text-gray-400">{@room_count} active</span>
             </div>
 
-            <div
+            <.empty
               :if={@room_count == 0}
               id="empty-lobby"
-              class="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center"
+              variant="dashed"
+              title="No rooms yet"
+              description="Create the first room and start the conversation."
             >
-              <p class="text-lg font-semibold text-gray-900">No rooms yet</p>
-              <p class="mt-1 max-w-sm text-sm text-gray-500">
-                Create the first room and start the conversation.
-              </p>
-              <button
-                type="button"
-                class="btn btn-neutral btn-sm mt-5"
-                phx-click="open_create_room_modal"
-              >
-                Create the first room
-              </button>
-            </div>
+              <:actions>
+                <.button
+                  type="button"
+                  size="sm"
+                  phx-click="open_create_room_modal"
+                >
+                  Create the first room
+                </.button>
+              </:actions>
+            </.empty>
 
             <div
               class="grid gap-3 sm:grid-cols-2"
@@ -283,170 +300,147 @@ defmodule BlitzChatWeb.LobbyLive do
               data-presence-version={@presence_version}
             >
               <div :for={{dom_id, room} <- @streams.rooms} id={dom_id}>
-                <.link
-                  navigate={~p"/rooms/#{room.slug}"}
-                  class="group flex h-full flex-col rounded-xl border border-gray-200 bg-white p-4 transition hover:border-gray-400 hover:shadow-sm"
-                >
-                  <div class="flex items-start justify-between gap-3">
-                    <h3 class="font-semibold text-gray-900 group-hover:text-gray-700">
-                      {room.name}
-                    </h3>
-                    <span class="badge badge-ghost badge-sm shrink-0">
-                      {room.message_count} msg
-                    </span>
-                  </div>
-                  <p class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-gray-500">
-                    {room.description || "No description yet"}
-                  </p>
-                  <div class="mt-4 flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-400">
-                    <span class="flex items-center gap-1.5">
-                      <span class="inline-block size-2 rounded-full bg-emerald-500"></span>
-                      {active_member_count(room.id)} online
-                    </span>
-                    <span>{format_relative(room.last_message_at)}</span>
-                  </div>
-                </.link>
+                <.card class="h-full transition hover:shadow-md">
+                  <.a
+                    to={~p"/rooms/#{room.slug}"}
+                    link_type="live_redirect"
+                    class="block h-full"
+                  >
+                    <.card_header title={room.name}>
+                      <:action>
+                        <.badge color="gray" variant="light" size="sm">
+                          {room.message_count} msg
+                        </.badge>
+                      </:action>
+                    </.card_header>
+                    <.card_content>
+                      <p class="line-clamp-2 min-h-[2.5rem] text-sm text-gray-500">
+                        {room.description || "No description yet"}
+                      </p>
+                    </.card_content>
+                    <.card_footer>
+                      <div class="flex items-center justify-between gap-2 text-xs text-gray-400">
+                        <.badge color="success" variant="soft" size="xs" dot>
+                          {active_member_count(room.id)} online
+                        </.badge>
+                        <span>{format_relative(room.last_message_at)}</span>
+                      </div>
+                    </.card_footer>
+                  </.a>
+                </.card>
               </div>
             </div>
           </section>
 
           <aside class="space-y-3">
-            <h2 class="text-lg font-semibold text-gray-900">Recent messages</h2>
-            <div class="rounded-xl border border-gray-200 bg-white p-4">
-              <p :if={@recent_messages == []} class="py-6 text-center text-sm text-gray-400">
-                Quiet in here. Be the first to say hello.
-              </p>
-              <ul :if={@recent_messages != []} class="space-y-4">
-                <li :for={message <- @recent_messages} class="flex gap-3">
-                  <.avatar user={message.user} size="size-8 text-[10px]" />
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-baseline justify-between gap-2">
-                      <p class="truncate text-sm font-medium text-gray-900">
-                        {message.user.display_name}
+            <.h2 no_margin>Recent messages</.h2>
+            <.card>
+              <div class="p-4">
+                <.p :if={@recent_messages == []} class="py-6 text-center text-sm text-gray-400">
+                  Quiet in here. Be the first to say hello.
+                </.p>
+                <ul :if={@recent_messages != []} class="space-y-4">
+                  <li :for={message <- @recent_messages} class="flex gap-3">
+                    <.avatar name={message.user.display_name} size="sm" random_color />
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-baseline justify-between gap-2">
+                        <p class="truncate text-sm font-medium text-gray-900">
+                          {message.user.display_name}
+                        </p>
+                        <span class="shrink-0 text-[11px] text-gray-400">
+                          {format_relative(message.inserted_at)}
+                        </span>
+                      </div>
+                      <p class="truncate text-sm text-gray-600">{message.body}</p>
+                      <p class="mt-0.5 text-xs text-gray-400">
+                        in
+                        <.a
+                          to={~p"/rooms/#{message.room.slug}"}
+                          link_type="live_redirect"
+                          class="hover:text-gray-700 hover:underline"
+                        >
+                          {message.room.name}
+                        </.a>
                       </p>
-                      <span class="shrink-0 text-[11px] text-gray-400">
-                        {format_relative(message.inserted_at)}
-                      </span>
                     </div>
-                    <p class="truncate text-sm text-gray-600">{message.body}</p>
-                    <p class="mt-0.5 text-xs text-gray-400">
-                      in
-                      <.link
-                        navigate={~p"/rooms/#{message.room.slug}"}
-                        class="hover:text-gray-700 hover:underline"
-                      >
-                        {message.room.name}
-                      </.link>
-                    </p>
-                  </div>
-                </li>
-              </ul>
-            </div>
+                  </li>
+                </ul>
+              </div>
+            </.card>
           </aside>
         </div>
 
-        <dialog
+        <.modal
+          :if={@create_room_modal_open}
           id="create_room_modal"
-          class={["modal", @create_room_modal_open && "modal-open"]}
+          title="Create Room"
         >
-          <div class="modal-box rounded-xl border border-gray-200">
-            <h3 class="text-lg font-bold text-gray-900">Create Room</h3>
-            <form phx-submit="create_room" id="create-room-form" class="mt-4 space-y-4">
-              <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700" for="room-name">
-                  Room Name
-                </label>
-                <input
-                  id="room-name"
-                  type="text"
-                  name="name"
-                  required
-                  maxlength="100"
-                  class="input input-bordered w-full"
-                  placeholder="Engineering"
-                />
-              </div>
-              <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700" for="room-desc">
-                  Description
-                </label>
-                <textarea
-                  id="room-desc"
-                  name="description"
-                  rows="2"
-                  class="textarea textarea-bordered w-full"
-                  placeholder="What's this room about?"
-                ></textarea>
-              </div>
-              <div class="flex justify-end gap-2">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  phx-click="close_create_room_modal"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  class="btn btn-neutral btn-sm"
-                  phx-disable-with="Creating..."
-                >
-                  Create
-                </button>
-              </div>
-            </form>
-          </div>
-          <form class="modal-backdrop" phx-submit="close_create_room_modal">
-            <button type="submit">close</button>
+          <form phx-submit="create_room" id="create-room-form" class="space-y-4">
+            <.field
+              name="name"
+              id="room-name"
+              label="Room Name"
+              required
+              placeholder="Engineering"
+            />
+            <.field
+              type="textarea"
+              name="description"
+              id="room-desc"
+              label="Description"
+              rows="2"
+              placeholder="What's this room about?"
+            />
+            <div class="flex justify-end gap-2">
+              <.button
+                type="button"
+                variant="ghost"
+                color="gray"
+                size="sm"
+                phx-click="close_modal"
+              >
+                Cancel
+              </.button>
+              <.button type="submit" size="sm" phx-disable-with="Creating...">
+                Create
+              </.button>
+            </div>
           </form>
-        </dialog>
+        </.modal>
 
-        <dialog
-          id="profile_modal"
-          class={["modal", @profile_modal_open && "modal-open"]}
-        >
-          <div class="modal-box rounded-xl border border-gray-200">
-            <h3 class="text-lg font-bold text-gray-900">Your profile</h3>
-            <p class="mt-1 text-sm text-gray-500">
-              This is how you appear to other people in chat.
-            </p>
-            <form phx-submit="update_display_name" id="profile-form" class="mt-4 space-y-4">
-              <div>
-                <label class="mb-1 block text-sm font-medium text-gray-700" for="display-name">
-                  Display Name
-                </label>
-                <input
-                  id="display-name"
-                  type="text"
-                  name="display_name"
-                  value={@current_user.display_name}
-                  required
-                  maxlength="100"
-                  class="input input-bordered w-full"
-                />
-              </div>
-              <div class="flex justify-end gap-2">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  phx-click="close_profile_modal"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  class="btn btn-neutral btn-sm"
-                  phx-disable-with="Saving..."
-                >
-                  Save
-                </button>
-              </div>
-            </form>
-          </div>
-          <form class="modal-backdrop" phx-submit="close_profile_modal">
-            <button type="submit">close</button>
+        <.modal :if={@profile_modal_open} id="profile_modal" title="Your profile">
+          <p class="mb-4 text-sm text-gray-500">
+            This is how you appear to other people in chat.
+          </p>
+          <form
+            phx-submit="update_display_name"
+            id="profile-form"
+            class="space-y-4"
+          >
+            <.field
+              name="display_name"
+              id="display-name"
+              label="Display Name"
+              value={@current_user.display_name}
+              required
+              maxlength="100"
+            />
+            <div class="flex justify-end gap-2">
+              <.button
+                type="button"
+                variant="ghost"
+                color="gray"
+                size="sm"
+                phx-click="close_modal"
+              >
+                Cancel
+              </.button>
+              <.button type="submit" size="sm" phx-disable-with="Saving...">
+                Save
+              </.button>
+            </div>
           </form>
-        </dialog>
+        </.modal>
       </div>
     </Layouts.app>
     """
