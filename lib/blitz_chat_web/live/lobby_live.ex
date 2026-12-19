@@ -188,9 +188,6 @@ defmodule BlitzChatWeb.LobbyLive do
       <div class="space-y-8">
         <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-center gap-3">
-            <div class="flex size-11 items-center justify-center rounded-xl bg-gray-900 text-lg font-black text-white">
-              B
-            </div>
             <div>
               <.h1 no_margin class="tracking-tight">BlitzChat</.h1>
               <.text_muted class="text-sm">
