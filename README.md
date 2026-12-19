@@ -77,15 +77,17 @@ mix setup
 iex -S mix phx.server
 ```
 
-Open http://localhost:4000. Seeded **local demo** accounts (never use in production):
+Open http://localhost:4000. Visitors enter the lobby directly as automatic guest users
+(no login page). `mix setup` seeds default rooms (**General**, **Engineering**, **Random**)
+and welcome messages.
 
-| Username | Password     | Role  |
-|----------|--------------|-------|
-| `alice`  | `password123`| admin |
-| `bob`    | `password123`| user  |
-| `charlie`| `password123`| user  |
+To create an admin account, set `ADMIN_USERNAME` and `ADMIN_PASSWORD` and run:
 
-Register a new account at `/register`. Swagger UI at http://localhost:4000/swaggerui.
+```bash
+mix run priv/repo/seeds.exs
+```
+
+Then sign in at `/admin/login`. API keys are managed at `/settings/api-keys`.
 
 ### Production (Docker + Caddy auto-TLS)
 
@@ -98,6 +100,8 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 # Always run migrations after deploy / image upgrade
 docker compose -f docker-compose.prod.yml exec app /app/bin/migrate
+# Seed default rooms and welcome messages (idempotent)
+docker compose -f docker-compose.prod.yml exec app /app/bin/seed
 ```
 
 Caddy issues Let's Encrypt certificates automatically on first boot (~30s).
