@@ -120,6 +120,9 @@ defmodule BlitzChatWeb.RoomLive do
           {:error, :not_member} ->
             {:noreply, put_flash(socket, :error, "You are not a member of this room")}
 
+          {:error, :room_unavailable} ->
+            {:noreply, put_flash(socket, :error, "Room is temporarily unavailable")}
+
           {:error, _reason} ->
             {:noreply, put_flash(socket, :error, "Could not send message")}
         end

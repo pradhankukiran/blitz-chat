@@ -59,6 +59,19 @@ defmodule BlitzChat.Chat.RoomServerTest do
 
       assert length(Chat.list_messages(room.id, limit: 100)) == 20
     end
+
+    test "restarts a stopped room before sending", %{user: user, room: room, pid: old_pid} do
+      ref = Process.monitor(old_pid)
+      GenServer.stop(old_pid, :normal)
+      assert_receive {:DOWN, ^ref, :process, ^old_pid, :normal}
+
+      assert {:ok, %Message{body: "after restart"}} =
+               RoomServer.send_message(room.id, user.id, "after restart")
+
+      assert [{new_pid, _}] = Registry.lookup(BlitzChat.RoomRegistry, room.id)
+      assert new_pid != old_pid
+      GenServer.stop(new_pid, :normal)
+    end
   end
 
   describe "get_stats/1" do

@@ -52,6 +52,12 @@ defmodule BlitzChat.ChatTest do
       assert {:error, cs} = Chat.create_room(%{name: long_name}, creator.id)
       assert %{name: _} = errors_on(cs)
     end
+
+    test "rejects names that cannot produce a slug" do
+      creator = user_fixture()
+      assert {:error, cs} = Chat.create_room(%{name: "!!!"}, creator.id)
+      assert %{name: _} = errors_on(cs)
+    end
   end
 
   describe "list_rooms/1" do

@@ -30,8 +30,19 @@ defmodule BlitzChat.Chat.Room do
 
   defp generate_slug(changeset) do
     case get_change(changeset, :name) do
-      nil -> changeset
-      name -> put_change(changeset, :slug, Slug.slugify(name))
+      nil ->
+        changeset
+
+      name ->
+        case Slug.slugify(name) do
+          slug when is_binary(slug) and slug != "" ->
+            changeset
+            |> put_change(:slug, slug)
+            |> validate_length(:slug, max: 255)
+
+          _ ->
+            add_error(changeset, :name, "must contain letters or numbers")
+        end
     end
   end
 end
