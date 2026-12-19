@@ -90,7 +90,10 @@ defmodule BlitzChatWeb.Router do
 
     scope "/swaggerui" do
       pipe_through :browser
-      get "/", OpenApiSpex.Plug.SwaggerUI, path: "/api/openapi"
+
+      get "/", OpenApiSpex.Plug.SwaggerUI,
+        path: "/api/openapi",
+        csp_nonce_assign_key: %{script: :script_src_nonce, style: :style_src_nonce}
     end
   end
 
@@ -102,6 +105,7 @@ defmodule BlitzChatWeb.Router do
 
     live_dashboard "/admin/metrics",
       metrics: BlitzChatWeb.Telemetry,
-      on_mount: [BlitzChatWeb.LiveAuth, {BlitzChatWeb.LiveAuth, :ensure_admin}]
+      on_mount: [BlitzChatWeb.LiveAuth, {BlitzChatWeb.LiveAuth, :ensure_admin}],
+      csp_nonce_assign_key: %{script: :script_src_nonce, style: :style_src_nonce}
   end
 end
